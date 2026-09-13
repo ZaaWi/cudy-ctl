@@ -1,0 +1,437 @@
+"""Tolerant parsers for the Cudy LuCI page fragments (CBI tables) and JSON endpoints.
+
+The HTML fragments are the same structures captured in /tmp/opencode/probe_*.html:
+
+* JSDoc-free CBI tables: rows `<tr id="cbi-table-N">` containing cells
+  `<div id="cbi-table-N-<colname>">…<p class="form-control-static hidden-xs">TEXT</p>…</div>`.
+  Key/value status pages use columns `content` (label) and `data` (value); pages like
+  devlist/arp/ip4routes/ifstat use one column per named header.
+* The `<thead>` row carries a state string in its last `<th>` (e.g. "Connected",
+  "Not connected", "SOLE", "Enabled", or the firmware version on System).
+* mesh/clients is raw JSON.
+"""
+import html
+import json
+import re
+from html.parser import HTMLParser
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+_TAG = re.compile(r"<[^>]+>")
+_ROW = re.compile(r'<tr id="cbi-table-(\d+)".*?</tr>', re.S)
+_CELL = re.compile(r'<div id="cbi-table-\d+-([a-z0-9_]+)">(.*?)</div>', re.S)
+_HIDDEN = re.compile(r'<p class="form-control-static hidden-xs">(.*?)</p>', re.S)
+_TH = re.compile(r"<th[^>]*>(.*?)</th>", re.S)
+_LEGEND = re.compile(r"<legend>(.*?)</legend>", re.S)
+_FORMGROUP = re.compile(
+    r"<div class=\"form-group\" id=\"([^\"]+)\">(.*?)</div>", re.S
+)
+_SELECTED = re.compile(
+    r'id="([^"]+)"[^>]*value="([^"]*)"[^>]*(selected="selected")?', re.S
+)
+
+
+def _clean(s: str) -> str:
+    """Strip tags, drop icon glyphs, unescape entities, collapse whitespace."""
+    s = _TAG.sub(" ", s)
+    s = html.unescape(s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+_BR = re.compile(r"<br\s*/?>", re.I)
+
+
+def _cell_text(cell: str) -> str:
+    """Extract the hidden-xs text of a CBI cell, keeping <br> as line breaks."""
+    m = _HIDDEN.search(cell)
+    text = m.group(1) if m else None
+    if text is None:
+        m = re.search(r'<p class="visible-xs">(.*?)</p>', cell, re.S)
+        text = m.group(1) if m else cell
+    text = _BR.sub("\n", text)
+    text = _TAG.sub(" ", text)
+    text = html.unescape(text)
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in text.split("\n")]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def rows(html_frag: str) -> Iterator[Dict[str, str]]:
+    """Yield one dict per CBI table row: {column_name: text_value}."""
+    for rm in _ROW.finditer(html_frag):
+        row_html = rm.group(0)
+        row: Dict[str, str] = {}
+        for cm in _CELL.finditer(row_html):
+            col, cell = cm.group(1), cm.group(2)
+            row[col] = _cell_text(cell)
+            row[f"{col}__raw"] = cell
+        if row:
+            yield row
+
+
+def kv_table(html_frag: str) -> Dict[str, str]:
+    """Parse a key/value CBI table into {label: value}."""
+    out: Dict[str, str] = {}
+    for r in rows(html_frag):
+        label = r.get("content") or r.get("descr") or ""
+        value = r.get("data", "")
+        if label:
+            out[label] = value
+    return out
+
+
+def status_word(html_frag: str) -> str:
+    """Return the last meaningful <th> header value (state / role / version)."""
+    ths = [_clean(m.group(1)) for m in _TH.finditer(html_frag)]
+    ths = [t for t in ths if t]
+    return ths[-1] if ths else ""
+
+
+def tables_by_legend(html_frag: str) -> Dict[str, List[Dict[str, str]]]:
+    """Split ifstat-style pages on <legend> and group rows per section."""
+    sections: Dict[str, List[Dict[str, str]]] = {}
+    parts = re.split(r"</?legend>", html_frag)
+    for i in range(1, len(parts), 2):
+        legend = _clean(parts[i])
+        body = parts[i + 1] if i + 1 < len(parts) else ""
+        sections.setdefault(legend, []).extend(rows(body))
+    return sections
+
+
+def ifstat(html_frag: str) -> Dict[str, Dict[str, Any]]:
+    """Return {iface_name: {txbytes,rxbytes,txpkts,rxpkts,txerrs,txdrop,rxerrs,rxdrop}}."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for rows_section in tables_by_legend(html_frag).values():
+        for r in rows_section:
+            name = r.get("name") or r.get("iface")
+            if not name:
+                continue
+            out[name] = dict(
+                txbytes=int(r.get("txbyte") or 0),
+                rxbytes=int(r.get("rxbyte") or 0),
+                txpkts=int(r.get("txpkts") or 0),
+                rxpkts=int(r.get("rxpkts") or 0),
+                txerrs=int(r.get("txerrs") or 0),
+                txdrop=int(r.get("txdrop") or 0),
+                rxerrs=int(r.get("rxerrs") or 0),
+                rxdrop=int(r.get("rxdrop") or 0),
+            )
+    return out
+
+
+def _parse_size(val: str) -> Optional[float]:
+    """Parse '136.56 MB', '307.19 GB', '20MHz', '-74' into a number."""
+    m = re.match(r"\s*(-?[\d.]+)\s*(MB|GB|KB|TB|B|MHz)?\s*$", val, re.I)
+    if not m:
+        return None
+    return float(m.group(1))
+
+
+_UNIT_MULT = {"B": 1.0, "KB": 1024.0, "MB": 1024.0 ** 2, "GB": 1024.0 ** 3, "TB": 1024.0 ** 4}
+
+
+def size_to_bytes(val: str) -> Optional[int]:
+    """Parse '136.56 MB'/'307.19 GB' into plain bytes (None if unparseable)."""
+    m = re.match(r"\s*([\d.]+)\s*(B|KB|MB|GB|TB)?\s*$", val, re.I)
+    if not m:
+        return None
+    unit = (m.group(2) or "B").upper()
+    return int(round(float(m.group(1)) * _UNIT_MULT[unit]))
+
+
+def _parse_hms(val: str) -> Optional[int]:
+    m = re.match(r"\s*(\d+):(\d{2}):(\d{2})\s*$", val)
+    if m:
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+    return None
+
+
+def _parse_signal(val: str) -> Optional[int]:
+    m = re.match(r"(-?\d+)\s*dB", val, re.I)
+    return int(m.group(1)) if m else None
+
+
+def _parse_rate(val: str) -> float:
+    """Parse '360.11 Kbps' (any bit-rate unit) into a Kbps float."""
+    m = re.search(r"([\d.]+)\s*(Kbps|Mbps|Gbps)?", val, re.I)
+    if not m:
+        return 0.0
+    num = float(m.group(1))
+    unit = (m.group(2) or "Kbps").upper()
+    return num * {"KBPS": 1.0, "MBPS": 1000.0, "GBPS": 1000000.0}.get(unit, 1.0)
+
+
+def _parse_toggle_on(cell_html: str) -> bool:
+    """The Internet column renders a toggle icon; on-state carries the fa-toggle-on class."""
+    icon = re.search(r'<i class="fa fa-toggle-(\w+)\s+fa-2x', cell_html)
+    return bool(icon and icon.group(1) == "on")
+
+
+def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
+    """Normalize the gcom/status detail page into telemetry-ready fields."""
+    kv = kv_table(html_frag)
+    connected = status_word(html_frag) == "Connected"
+
+    ul_dl = kv.get("Upload / Download", "")
+    up_s, dl_s = [x.strip() for x in ul_dl.split("/", 1)] if "/" in ul_dl else ("", "")
+    up_bytes = size_to_bytes(up_s) if up_s else None
+    dl_bytes = size_to_bytes(dl_s) if dl_s else None
+    session_bytes = None
+    if up_bytes is not None and dl_bytes is not None:
+        session_bytes = up_bytes + dl_bytes
+
+    def get_int(key: str) -> Optional[int]:
+        v = _parse_size(kv.get(key, ""))
+        return int(v) if v is not None else None
+
+    out: Dict[str, Any] = {
+        "connected": connected,
+        "network_type": kv.get("Network Type", "").strip(),
+        "public_ip": kv.get("Public IP", "").strip(),
+        "ip_address": kv.get("IP Address", "").strip(),
+        "imsi": kv.get("IMSI", "").strip(),
+        "imei": kv.get("IMEI", "").strip(),
+        "iccid": kv.get("ICCID", "").strip(),
+        "mode": kv.get("Mode", "").strip(),
+        "mcc": kv.get("MCC", "").strip(),
+        "mnc": kv.get("MNC", "").strip(),
+        "cell_id": kv.get("Cell ID", "").strip(),
+        "pcid": get_int("PCID"),
+        "band": get_int("Band"),
+        "ul_bandwidth_mhz": get_int("UL Bandwidth"),
+        "dl_bandwidth_mhz": get_int("DL Bandwidth"),
+        "rsrp": get_int("RSRP"),
+        "rsrq": get_int("RSRQ"),
+        "sinr": get_int("SINR"),
+        "rssi": get_int("RSSI"),
+        "pcc": kv.get("PCC", "").strip(),
+        "scc": kv.get("SCC", "").strip(),
+        "connected_seconds": _parse_hms(kv.get("Connected Time", "")),
+        "session_traffic_bytes": session_bytes,
+    }
+    if connected and up_s and dl_s:
+        out.update(upload_bytes=up_bytes, download_bytes=dl_bytes)
+    return out
+
+
+def parse_statistics(html_frag: str) -> Dict[str, Optional[int]]:
+    kv = kv_table(html_frag)
+    return {
+        "current_bytes": size_to_bytes(kv.get("Current Traffic:", "")),
+        "monthly_bytes": size_to_bytes(kv.get("Monthly Traffic:", "")),
+        "total_bytes": size_to_bytes(kv.get("Total Traffic:", "")),
+    }
+
+
+def parse_devices(html_frag: str) -> List[Dict[str, Any]]:
+    """Normalize the devices/devlist detail page into per-client records."""
+    out: List[Dict[str, Any]] = []
+    for r in rows(html_frag):
+        hostname = r.get("hostname", "")
+        host_parts = [p.strip() for p in hostname.split("\n")]
+        name = host_parts[0] if host_parts else ""
+        conn_type = ""
+        if len(host_parts) > 1:
+            conn_type = host_parts[1]
+
+        ipmac = r.get("ipmac", "")
+        ip_parts = [p.strip() for p in ipmac.split("\n")] if ipmac else []
+        ip = ip_parts[0] if len(ip_parts) > 0 else ""
+        mac = ip_parts[1] if len(ip_parts) > 1 else ""
+
+        speed = r.get("speed", "")
+        up = down = 0.0
+        speed_lines = speed.split("\n")
+        if len(speed_lines) >= 1:
+            up = _parse_rate(speed_lines[0])
+        if len(speed_lines) >= 2:
+            down = _parse_rate(speed_lines[1])
+
+        online = r.get("online", "")
+        internet = _parse_toggle_on(r.get("internet__raw", ""))
+
+        out.append(
+            dict(
+                hostname=name or None,
+                conn_type=conn_type or None,
+                ip=ip or None,
+                mac=mac or None,
+                up_kbps=up,
+                down_kbps=down,
+                signal=_parse_signal(r.get("signal", "")),
+                online_seconds=_parse_hms(online),
+                internet=bool(internet),
+            )
+        )
+    return out
+
+
+def parse_arp(html_frag: str) -> List[Dict[str, str]]:
+    out = []
+    for r in rows(html_frag):
+        hostname = r.get("hostname", "").strip()
+        hostname = None if hostname in ("", "-") else hostname
+        out.append(
+            dict(
+                ip=r.get("ipaddr", "").strip(),
+                mac=r.get("macaddr", "").strip(),
+                hostname=hostname,
+                interface=r.get("interface", "").strip(),
+            )
+        )
+    return [x for x in out if x["ip"]]
+
+
+def parse_ip4routes(html_frag: str) -> List[Dict[str, str]]:
+    out = []
+    for r in rows(html_frag):
+        out.append(
+            dict(
+                network=r.get("network", "").strip(),
+                target=r.get("target", "").strip(),
+                gateway=r.get("gateway", "").strip(),
+                metric=r.get("metric", "").strip(),
+                table_name=r.get("table", "").strip(),
+            )
+        )
+    return [x for x in out if x["network"]]
+
+
+def parse_mesh_status(html_frag: str) -> Dict[str, Any]:
+    kv = kv_table(html_frag)
+    return {
+        "device_name": kv.get("Device Name", "").strip(),
+        "mesh_units": kv.get("Mesh Units", "").strip(),
+        "role": status_word(html_frag),
+    }
+
+
+def parse_mesh_clients(raw: str) -> List[Dict[str, Any]]:
+    data = json.loads(raw)
+    if not isinstance(data, list):
+        raise ValueError("mesh clients must be a JSON list")
+    nodes = []
+    for item in data if isinstance(data, list) else []:
+        sysreport = item.get("sysreport") or {}
+        parent = sysreport.get("parent") or {}
+        nodes.append(
+            dict(
+                id=item.get("id"),
+                name=item.get("name"),
+                ipaddr=sysreport.get("ipaddr"),
+                model=sysreport.get("model"),
+                board=sysreport.get("board"),
+                firmware=sysreport.get("firmware"),
+                macaddr=sysreport.get("macaddr"),
+                parent_mac=parent.get("macaddr"),
+                parent_hop=parent.get("hop"),
+                vaps=sysreport.get("vap", [])[:4],
+            )
+        )
+    return nodes
+
+
+def parse_system_status(html_frag: str) -> Dict[str, Any]:
+    kv = kv_table(html_frag)
+    return {
+        "firmware": status_word(html_frag) if "Firmware" in html_frag else "",
+        "local_time": kv.get("Local Time", "").strip(),
+        "uptime_seconds": _parse_hms(kv.get("Uptime", "")),
+    }
+
+
+def parse_wan_status(html_frag: str) -> Dict[str, Any]:
+    kv = kv_table(html_frag)
+    protocol = kv.get("Protocol", "").strip()
+    status = kv.get("Status", "").strip()
+    return {
+        "protocol": protocol or None,
+        "connected": status not in ("", "-") ,
+        "status_word": status_word(html_frag),
+    }
+
+
+def parse_lan_status(html_frag: str) -> Dict[str, Any]:
+    kv = kv_table(html_frag)
+    return {
+        "ip": kv.get("IP Address", "").strip() or None,
+        "mac": kv.get("MAC-Address", "").strip() or None,
+    }
+
+
+def parse_wireless_status(html_frag: str) -> Dict[str, Any]:
+    kv = kv_table(html_frag)
+    return {
+        "ssid": kv.get("SSID", "").strip() or None,
+        "channel": kv.get("Channel", "").strip() or None,
+    }
+
+
+_SELECTED2 = re.compile(
+    r'<(?:input|option)[^>]*value="([^"]*)"[^>]*'
+    r'(?:id="([^"]+)")?[^>]*(selected="selected")?',
+    re.S,
+)
+
+
+def parse_config_data(html_frag: str) -> Dict[str, Any]:
+    """Extract read-only usage config from gcom/config/data.
+
+    Note this page is a write-form snapshot (GET); we never submit it. We only read
+    the current values: sim slot, allowances, limits, alert thresholds.
+    """
+    parser = _ConfigInputs()
+    parser.feed(html_frag)
+    slot = parser.values.get("data_simslot")
+    if slot not in {"1", "2"}:
+        raise ValueError("usage config has no selected SIM slot")
+    out: Dict[str, Any] = {"SIM Slot": slot}
+    fields = {"monthly": "Monthly Data Statistics", "start_date": "Start Date",
+              "_total": "Total Used", "_monthly": "Monthly Used",
+              "total_correct": "Total Correct", "monthly_correct": "Monthly Correct",
+              "total_limit": "Total Limit", "monthly_limit": "Monthly Limit",
+              "total_allow": "Total Allowance", "monthly_allow": "Monthly Allowance",
+              "usage_alert": "Usage Alert"}
+    for field, label in fields.items():
+        key = field + slot
+        value = parser.values.get(key + ".tvalue", parser.values.get(key))
+        if value is not None:
+            out[label] = value
+        if key + ".lvalue" in parser.values:
+            out[label + " Unit"] = parser.values[key + ".lvalue"]
+    return out
+
+
+class _ConfigInputs(HTMLParser):
+    """Read input/select values by stable field ID, preserving SIM and field scope."""
+    def __init__(self):
+        super().__init__()
+        self.values = {}
+        self.select = None
+        self.group = None
+        self.text_key = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        name = attrs.get("id") or attrs.get("name") or ""
+        key = name.removeprefix("cbid.network.4g.")
+        if tag == "div" and "form-group" in attrs.get("class", "").split():
+            self.group = name.removeprefix("cbi-network-4g-")
+        if tag == "p" and "hidden-xs" in attrs.get("class", "").split():
+            self.text_key = self.group
+        if tag == "input" and name.startswith("cbid.network.4g."):
+            self.values[key] = attrs.get("value", "")
+        elif tag == "select":
+            self.select = key if name.startswith("cbid.network.4g.") else None
+        elif tag == "option" and self.select:
+            if "selected" in attrs or self.select not in self.values:
+                self.values[self.select] = attrs.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "select":
+            self.select = None
+        elif tag == "p":
+            self.text_key = None
+
+    def handle_data(self, data):
+        if self.text_key:
+            self.values[self.text_key] = self.values.get(self.text_key, "") + data.strip()

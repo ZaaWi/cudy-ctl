@@ -1,0 +1,156 @@
+from tests import fixture
+
+from cudy_collector import parse
+
+
+def test_cellular_status():
+    c = parse.parse_cellular_status(fixture("cellular.html"))
+    assert c["connected"] is True
+    assert c["network_type"] == "LTT LTT4G 4G"
+    assert c["public_ip"] == "41.254.65.208"
+    assert c["ip_address"] == "10.160.96.183"
+    assert c["imsi"] == "606031001277375"
+    assert c["imei"] == "869816042608363"
+    assert c["iccid"] == "8921895220712763755F"
+    assert c["mode"] == "FDD"
+    assert c["mcc"] == "606"
+    assert c["mnc"] == "03"
+    assert c["cell_id"] == "186C60D"
+    assert c["pcid"] == 276
+    assert c["band"] == 7
+    assert c["ul_bandwidth_mhz"] == 20
+    assert c["dl_bandwidth_mhz"] == 20
+    assert c["rsrp"] == -74
+    assert c["rsrq"] == -15
+    assert c["sinr"] == 15
+    assert c["rssi"] == 31
+    assert c["connected_seconds"] == 2 * 3600 + 5 * 60 + 46
+    assert c["upload_bytes"] == parse.size_to_bytes("76.12 MB")
+    assert c["download_bytes"] == parse.size_to_bytes("101.96 MB")
+    assert c["session_traffic_bytes"] == c["upload_bytes"] + c["download_bytes"]
+
+
+def test_statistics():
+    s = parse.parse_statistics(fixture("statistics.html"))
+    assert s["current_bytes"] == parse.size_to_bytes("136.56 MB")
+    assert s["monthly_bytes"] == parse.size_to_bytes("307.19 GB")
+    assert s["total_bytes"] == parse.size_to_bytes("4383.00 GB")
+
+
+def test_ifstat():
+    stats = parse.ifstat(fixture("ifstat.html"))
+    assert set(stats) == {"~${WN001}", "1", "LAN", "Cellular"}
+    lan = stats["LAN"]
+    assert lan["txbytes"] == 83990938
+    assert lan["rxbytes"] == 71447011
+    cell = stats["Cellular"]
+    assert cell["txbytes"] == 77887348
+    assert cell["rxbytes"] == 102834441
+
+
+def test_devlist():
+    clients = parse.parse_devices(fixture("devlist.html"))
+    assert len(clients) == 4
+    first = clients[0]
+    assert first["hostname"] == "archawi"
+    assert first["conn_type"] == "Wired"
+    assert first["ip"] == "192.168.10.132"
+    assert first["mac"] == "D8:C4:97:F3:D3:CB"
+    assert first["up_kbps"] == 360.11
+    assert first["down_kbps"] == 52.18
+    assert first["internet"] is True
+    assert first["online_seconds"] == 1 * 3600 + 37 * 60 + 57
+    # 2.4G WiFi client with signal
+    second = clients[1]
+    assert second["signal"] == 46
+    assert second["conn_type"] == "2.4G WiFi"
+
+
+def test_arp():
+    entries = parse.parse_arp(fixture("arp.html"))
+    assert len(entries) == 5
+    first = entries[0]
+    assert first["ip"] == "192.168.10.189"
+    assert first["mac"] == "88:A2:9E:3E:2B:71"
+    assert first["interface"] == "br-lan"
+
+
+def test_routes():
+    routes = parse.parse_ip4routes(fixture("routes.html"))
+    assert routes[0]["network"] == "4g"
+    assert routes[0]["target"] == "0.0.0.0/0"
+    assert routes[0]["gateway"] == "10.160.96.184"
+    assert routes[0]["metric"] == "40"
+    assert routes[0]["table_name"] == "main"
+
+
+def test_mesh_status():
+    m = parse.parse_mesh_status(fixture("mesh_status.html"))
+    assert m["device_name"] == "Mesh_60E6"
+    assert m["mesh_units"] == "1"
+    assert m["role"] == "SOLE"
+
+
+def test_mesh_clients():
+    nodes = parse.parse_mesh_clients(fixture("mesh_clients.json"))
+    assert len(nodes) == 1
+    n = nodes[0]
+    assert n["name"] == "Mesh_60E6"
+    assert n["ipaddr"] == "192.168.10.1"
+    assert n["model"] == "R20"
+    assert n["board"] == "LT18"
+    assert n["firmware"] == "2.1.10"
+    assert n["parent_hop"] == "1"
+
+
+def test_system():
+    s = parse.parse_system_status(fixture("system.html"))
+    assert s["firmware"] == "2.1.10 DE"
+    assert s["uptime_seconds"] == 1 * 3600 + 53 * 60 + 11
+    assert s["local_time"] == "2026-09-13 18:22:09"
+
+
+def test_wan_not_connected():
+    w = parse.parse_wan_status(fixture("wan.html"))
+    assert w["protocol"] == "DHCP client"
+    assert w["connected"] is False
+    assert w["status_word"] == "Not connected"
+
+
+def test_lan():
+    l = parse.parse_lan_status(fixture("lan.html"))
+    assert l["ip"] == "192.168.10.1"
+    assert l["mac"] == "80:AF:CA:08:60:E6"
+
+
+def test_wireless():
+    w = parse.parse_wireless_status(fixture("wireless.html"))
+    assert w["ssid"] == "~${WN001}"
+    assert w["channel"] == "8"
+
+
+def test_config_data():
+    cfg = parse.parse_config_data(fixture("config_data.html"))
+    assert cfg.get("SIM Slot") == "1"
+    assert cfg.get("Total Allowance") == "10"
+    assert cfg.get("Monthly Allowance") == "10"
+    assert cfg.get("Usage Alert") == "90"
+    assert cfg["Total Used"] == "4382.99 GB"
+    assert cfg["Monthly Used"] == "307.18 GB"
+    assert cfg["Total Allowance Unit"] == "GB"
+
+
+def test_config_selected_sim_and_duplicate_labels():
+    html = '''<select id="cbid.network.4g.data_simslot">
+      <option value="1">1</option><option value="2" selected>2</option></select>
+      <input id="cbid.network.4g.total_limit1" value="1">
+      <input id="cbid.network.4g.total_limit2" value="0">
+      <input id="cbid.network.4g.monthly_limit2" value="1">
+      <input value="20" id="cbid.network.4g.total_allow2.tvalue">
+      <input id="cbid.network.4g.monthly_allow2.tvalue" value="5">'''
+    cfg = parse.parse_config_data(html)
+    assert cfg["SIM Slot"] == "2"
+    assert cfg["Total Limit"] == "0"
+    assert cfg["Monthly Limit"] == "1"
+    assert cfg["Total Allowance"] == "20"
+    assert cfg["Monthly Allowance"] == "5"

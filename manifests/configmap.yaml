@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cudy-collector
+  namespace: cudy
+  labels:
+    app.kubernetes.io/name: cudy-collector
+    app.kubernetes.io/part-of: cudy
+data:
+  CUDY_BASE_URL: "http://192.168.10.1"
+  CUDY_USER: "admin"
+  MQTT_HOST: "mosquitto.iot.svc.cluster.local"
+  MQTT_PORT: "1883"
+  MQTT_TOPIC_PREFIX: "cudy"
+  MQTT_QOS: "1"
+  POLL_FAST_SECONDS: "60"
+  POLL_SLOW_SECONDS: "300"
+  LOG_LEVEL: "info"

@@ -1,0 +1,1 @@
+[{"id":"000000000000","name":"Mesh_60E6","sysreport":{"sta":[],"vap":["80:AF:CA:08:60:E6","82:AF:CA:28:60:E6","82:AF:CA:38:60:E6","82:AF:CA:58:60:E6"],"ipaddr":"192.168.10.1","model":"R20","parent":{"hop":"1","macaddr":"80:AF:CA:08:60:E6","iface":"br-lan"},"macaddr":"80:AF:CA:08:60:E6","board":"LT18","firmware":"2.1.10"}}]

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cudy-collector"
+version = "0.1.0"
+description = "Read-only telemetry collector for the Cudy LT18 router (LuCI scrape -> MQTT cudy/#)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["paho-mqtt==2.1.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+cudy-collector = "cudy_collector.main:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cudy_collector*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

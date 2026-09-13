@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!pyproject.toml
+!README.md
+!cudy_collector/
+!cudy_collector/*.py

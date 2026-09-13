@@ -1,0 +1,591 @@
+<form class="form-horizontal" role="form" method="post" name="cbi" action="/cgi-bin/luci/admin/network/gcom/config/data" enctype="multipart/form-data" onkeydown="if(event.keyCode==13){return false;}">
+	<div>
+		<input type="hidden" name="token" value="a7b03d072dacdb167325059ae9eed62d" />
+		<input type="hidden" name="timeclock" value="" />
+		<input type="hidden" name="cbi.submit" value="1" />
+		<input type="password" class="sr-only">
+	</div>
+
+
+
+<div class="modal-header">
+	<button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+	<h4 class="modal-title" id="modal-label-network">Data Settings</h4>
+</div>
+<div class="modal-body">
+<div class="alert alert-info"><ul class="fa-ul"><li><i class="fa fa-info-circle fa-lg fa-li" aria-hidden="true"></i>The router will automatically disconnect from the network when the data usage limit is reached.You can send messages to your carrier for accurate data usage.</li></ul></div>
+		
+		
+		
+			<div class="form-group" id="cbi-network-4g-data_simslot"><label class="col-sm-4 control-label" for="cbid.network.4g.data_simslot">SIM Slot</label>
+		<div class="col-sm-5">
+
+
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g.data_simslot" name="cbid.network.4g.data_simslot">
+	<option  id="cbi-network-4g-data_simslot-1" value="1" selected="selected">1</option><option  id="cbi-network-4g-data_simslot-2" value="2">2</option>
+	</select>
+
+	</div>
+		</div>
+
+
+
+
+<div class="form-group" id="cbi-network-4g-monthly1"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly1">Monthly Data Statistics</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly1" />
+	<input type="hidden" id="cbid.network.4g.monthly1" name="cbid.network.4g.monthly1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly1">
+		
+		cbi_d_add("cbi-network-4g-monthly1", {"cbid.network.4g.data_simslot":"1"}, "cbip-network-4g-monthly1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-start_date1"><label class="col-sm-4 control-label" for="cbid.network.4g.start_date1">Start Date</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control uinteger required" name="cbid.network.4g.start_date1" id="cbid.network.4g.start_date1" value="1" range="[1,31]" />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-start_date1">
+		
+		cbi_d_add("cbi-network-4g-start_date1", {"cbid.network.4g.monthly1":"1"}, "cbip-network-4g-start_date1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_total1"><label class="col-xs-4 control-label" style="white-space:nowrap;">Total Used</label>
+		<div class="col-xs-8">
+
+
+
+	<p class="form-control-static hidden-xs">4382.99 GB</p>
+	<p class="visible-xs">4382.99 GB</p>
+
+
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_total1">
+		
+		cbi_d_add("cbi-network-4g-_total1", {"cbid.network.4g.total_correct1":"0"}, "cbip-network-4g-_total1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_monthly1"><label class="col-xs-4 control-label" style="white-space:nowrap;">Monthly Used</label>
+		<div class="col-xs-8">
+
+
+
+	<p class="form-control-static hidden-xs">307.18 GB</p>
+	<p class="visible-xs">307.18 GB</p>
+
+
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_monthly1">
+		
+		cbi_d_add("cbi-network-4g-_monthly1", {"cbid.network.4g.monthly_correct1":"0"}, "cbip-network-4g-_monthly1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_total_correct1"><label class="col-sm-4 control-label" for="cbid.network.4g._total_correct1">Total Used</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g._total_correct1.tvalue" id="cbid.network.4g._total_correct1.tvalue" value="" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g._total_correct1.lvalue" name="cbid.network.4g._total_correct1.lvalue">
+	<option  value="GB">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_total_correct1">
+		
+		cbi_d_add("cbi-network-4g-_total_correct1", {"cbid.network.4g.total_correct1":"1"}, "cbip-network-4g-_total_correct1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_monthly_correct1"><label class="col-sm-4 control-label" for="cbid.network.4g._monthly_correct1">Monthly Used</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g._monthly_correct1.tvalue" id="cbid.network.4g._monthly_correct1.tvalue" value="" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g._monthly_correct1.lvalue" name="cbid.network.4g._monthly_correct1.lvalue">
+	<option  value="GB">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_monthly_correct1">
+		
+		cbi_d_add("cbi-network-4g-_monthly_correct1", {"cbid.network.4g.monthly_correct1":"1"}, "cbip-network-4g-_monthly_correct1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_correct1"><label class="col-sm-4 control-label" for="cbid.network.4g.total_correct1">Correct</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.total_correct1" />
+	<input type="hidden" id="cbid.network.4g.total_correct1" name="cbid.network.4g.total_correct1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_correct1">
+		
+		cbi_d_add("cbi-network-4g-total_correct1", {"cbid.network.4g.monthly1":"0"}, "cbip-network-4g-total_correct1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_correct1"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_correct1">Correct</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly_correct1" />
+	<input type="hidden" id="cbid.network.4g.monthly_correct1" name="cbid.network.4g.monthly_correct1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_correct1">
+		
+		cbi_d_add("cbi-network-4g-monthly_correct1", {"cbid.network.4g.monthly1":"1"}, "cbip-network-4g-monthly_correct1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_limit1"><label class="col-sm-4 control-label" for="cbid.network.4g.total_limit1">Data Limit</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.total_limit1" />
+	<input type="hidden" id="cbid.network.4g.total_limit1" name="cbid.network.4g.total_limit1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_limit1">
+		
+		cbi_d_add("cbi-network-4g-total_limit1", {"cbid.network.4g.monthly1":"0"}, "cbip-network-4g-total_limit1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_limit1"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_limit1">Data Limit</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly_limit1" />
+	<input type="hidden" id="cbid.network.4g.monthly_limit1" name="cbid.network.4g.monthly_limit1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_limit1">
+		
+		cbi_d_add("cbi-network-4g-monthly_limit1", {"cbid.network.4g.monthly1":"1"}, "cbip-network-4g-monthly_limit1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_allow1"><label class="col-sm-4 control-label" for="cbid.network.4g.total_allow1">Total Allowance</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g.total_allow1.tvalue" id="cbid.network.4g.total_allow1.tvalue" value="10" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g.total_allow1.lvalue" name="cbid.network.4g.total_allow1.lvalue">
+	<option  value="GB" selected="selected">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_allow1">
+		
+		cbi_d_add("cbi-network-4g-total_allow1", {"cbid.network.4g.total_limit1":"1"}, "cbip-network-4g-total_allow1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_allow1"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_allow1">Monthly Allowance</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g.monthly_allow1.tvalue" id="cbid.network.4g.monthly_allow1.tvalue" value="10" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g.monthly_allow1.lvalue" name="cbid.network.4g.monthly_allow1.lvalue">
+	<option  value="GB" selected="selected">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_allow1">
+		
+		cbi_d_add("cbi-network-4g-monthly_allow1", {"cbid.network.4g.monthly_limit1":"1"}, "cbip-network-4g-monthly_allow1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-alert1"><label class="col-sm-4 control-label" for="cbid.network.4g.alert1">SMS Alert for Usage</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.alert1" />
+	<input type="hidden" id="cbid.network.4g.alert1" name="cbid.network.4g.alert1" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-alert1">
+		
+		cbi_d_add("cbi-network-4g-alert1", {"cbid.network.4g.monthly_limit1":"1"}, "cbip-network-4g-alert1");cbi_d_add("cbi-network-4g-alert1", {"cbid.network.4g.total_limit1":"1"}, "cbip-network-4g-alert1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-usage_alert1"><label class="col-sm-4 control-label" for="cbid.network.4g.usage_alert1">Usage Alert</label>
+		<div class="col-sm-5">
+<div class="input-group" 
+	>
+	<input type="text" class="form-control uinteger required" 
+	 name="cbid.network.4g.usage_alert1" id="cbid.network.4g.usage_alert1" value="90" range="[1,99]" />
+	<span class="input-group-addon">%</span>
+	</div>	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-usage_alert1">
+		
+		cbi_d_add("cbi-network-4g-usage_alert1", {"cbid.network.4g.alert1":"1"}, "cbip-network-4g-usage_alert1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-alertsms1"><label class="col-sm-4 control-label" for="cbid.network.4g.alertsms1">Usage Alert Message</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control strmaxlength(70) required" name="cbid.network.4g.alertsms1" id="cbid.network.4g.alertsms1" value="Warning: Your data usage will soon exceed the data limit." strmaxlength="70" />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-alertsms1">
+		
+		cbi_d_add("cbi-network-4g-alertsms1", {"cbid.network.4g.alert1":"1"}, "cbip-network-4g-alertsms1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-smsphone1"><label class="col-sm-4 control-label" for="cbid.network.4g.smsphone1">Phone Number</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control phone required" name="cbid.network.4g.smsphone1" id="cbid.network.4g.smsphone1" value=""  />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-smsphone1">
+		
+		cbi_d_add("cbi-network-4g-smsphone1", {"cbid.network.4g.alert1":"1"}, "cbip-network-4g-smsphone1");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly2"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly2">Monthly Data Statistics</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly2" />
+	<input type="hidden" id="cbid.network.4g.monthly2" name="cbid.network.4g.monthly2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly2">
+		
+		cbi_d_add("cbi-network-4g-monthly2", {"cbid.network.4g.data_simslot":"2"}, "cbip-network-4g-monthly2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-start_date2"><label class="col-sm-4 control-label" for="cbid.network.4g.start_date2">Start Date</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control uinteger required" name="cbid.network.4g.start_date2" id="cbid.network.4g.start_date2" value="1" range="[1,31]" />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-start_date2">
+		
+		cbi_d_add("cbi-network-4g-start_date2", {"cbid.network.4g.monthly2":"1"}, "cbip-network-4g-start_date2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_total2"><label class="col-xs-4 control-label" style="white-space:nowrap;">Total Used</label>
+		<div class="col-xs-8">
+
+
+
+	<p class="form-control-static hidden-xs">2.15 MB</p>
+	<p class="visible-xs">2.15 MB</p>
+
+
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_total2">
+		
+		cbi_d_add("cbi-network-4g-_total2", {"cbid.network.4g.total_correct2":"0"}, "cbip-network-4g-_total2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_monthly2"><label class="col-xs-4 control-label" style="white-space:nowrap;">Monthly Used</label>
+		<div class="col-xs-8">
+
+
+
+	<p class="form-control-static hidden-xs">2.15 MB</p>
+	<p class="visible-xs">2.15 MB</p>
+
+
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_monthly2">
+		
+		cbi_d_add("cbi-network-4g-_monthly2", {"cbid.network.4g.monthly_correct2":"0"}, "cbip-network-4g-_monthly2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_total_correct2"><label class="col-sm-4 control-label" for="cbid.network.4g._total_correct2">Total Used</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g._total_correct2.tvalue" id="cbid.network.4g._total_correct2.tvalue" value="" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g._total_correct2.lvalue" name="cbid.network.4g._total_correct2.lvalue">
+	<option  value="GB">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_total_correct2">
+		
+		cbi_d_add("cbi-network-4g-_total_correct2", {"cbid.network.4g.total_correct2":"1"}, "cbip-network-4g-_total_correct2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-_monthly_correct2"><label class="col-sm-4 control-label" for="cbid.network.4g._monthly_correct2">Monthly Used</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g._monthly_correct2.tvalue" id="cbid.network.4g._monthly_correct2.tvalue" value="" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g._monthly_correct2.lvalue" name="cbid.network.4g._monthly_correct2.lvalue">
+	<option  value="GB">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-_monthly_correct2">
+		
+		cbi_d_add("cbi-network-4g-_monthly_correct2", {"cbid.network.4g.monthly_correct2":"1"}, "cbip-network-4g-_monthly_correct2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_correct2"><label class="col-sm-4 control-label" for="cbid.network.4g.total_correct2">Correct</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.total_correct2" />
+	<input type="hidden" id="cbid.network.4g.total_correct2" name="cbid.network.4g.total_correct2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_correct2">
+		
+		cbi_d_add("cbi-network-4g-total_correct2", {"cbid.network.4g.monthly2":"0"}, "cbip-network-4g-total_correct2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_correct2"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_correct2">Correct</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly_correct2" />
+	<input type="hidden" id="cbid.network.4g.monthly_correct2" name="cbid.network.4g.monthly_correct2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_correct2">
+		
+		cbi_d_add("cbi-network-4g-monthly_correct2", {"cbid.network.4g.monthly2":"1"}, "cbip-network-4g-monthly_correct2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_limit2"><label class="col-sm-4 control-label" for="cbid.network.4g.total_limit2">Data Limit</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.total_limit2" />
+	<input type="hidden" id="cbid.network.4g.total_limit2" name="cbid.network.4g.total_limit2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_limit2">
+		
+		cbi_d_add("cbi-network-4g-total_limit2", {"cbid.network.4g.monthly2":"0"}, "cbip-network-4g-total_limit2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_limit2"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_limit2">Data Limit</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.monthly_limit2" />
+	<input type="hidden" id="cbid.network.4g.monthly_limit2" name="cbid.network.4g.monthly_limit2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_limit2">
+		
+		cbi_d_add("cbi-network-4g-monthly_limit2", {"cbid.network.4g.monthly2":"1"}, "cbip-network-4g-monthly_limit2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-total_allow2"><label class="col-sm-4 control-label" for="cbid.network.4g.total_allow2">Total Allowance</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g.total_allow2.tvalue" id="cbid.network.4g.total_allow2.tvalue" value="10" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g.total_allow2.lvalue" name="cbid.network.4g.total_allow2.lvalue">
+	<option  value="GB" selected="selected">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-total_allow2">
+		
+		cbi_d_add("cbi-network-4g-total_allow2", {"cbid.network.4g.total_limit2":"1"}, "cbip-network-4g-total_allow2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-monthly_allow2"><label class="col-sm-4 control-label" for="cbid.network.4g.monthly_allow2">Monthly Allowance</label>
+		<div class="col-sm-5">
+
+	<input type="text" class="form-control range(0, 10000000000) required" 
+	 name="cbid.network.4g.monthly_allow2.tvalue" id="cbid.network.4g.monthly_allow2.tvalue" value="10" range="[0,10000]" />
+	</div>
+	<div class="col-sm-3 col-xs-4">
+	<select class="form-control" onchange="cbi_d_update(this.id)" id="cbid.network.4g.monthly_allow2.lvalue" name="cbid.network.4g.monthly_allow2.lvalue">
+	<option  value="GB" selected="selected">GB</option><option  value="MB">MB</option>
+	</select>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-monthly_allow2">
+		
+		cbi_d_add("cbi-network-4g-monthly_allow2", {"cbid.network.4g.monthly_limit2":"1"}, "cbip-network-4g-monthly_allow2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-alert2"><label class="col-sm-4 control-label" for="cbid.network.4g.alert2">SMS Alert for Usage</label>
+		<div class="col-sm-5">
+
+	<input type="hidden" value="1" name="cbi.cbe.network.4g.alert2" />
+	<input type="hidden" id="cbid.network.4g.alert2" name="cbid.network.4g.alert2" value="0" />
+	
+	<i class="fa fa-toggle-off  fa-2x text-primary" onclick="cbi_switch_toggle(this, false)"></i>
+	
+	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
+	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-alert2">
+		
+		cbi_d_add("cbi-network-4g-alert2", {"cbid.network.4g.monthly_limit2":"1"}, "cbip-network-4g-alert2");cbi_d_add("cbi-network-4g-alert2", {"cbid.network.4g.total_limit2":"1"}, "cbip-network-4g-alert2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-usage_alert2"><label class="col-sm-4 control-label" for="cbid.network.4g.usage_alert2">Usage Alert</label>
+		<div class="col-sm-5">
+<div class="input-group" 
+	>
+	<input type="text" class="form-control uinteger required" 
+	 name="cbid.network.4g.usage_alert2" id="cbid.network.4g.usage_alert2" value="90" range="[1,99]" />
+	<span class="input-group-addon">%</span>
+	</div>	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-usage_alert2">
+		
+		cbi_d_add("cbi-network-4g-usage_alert2", {"cbid.network.4g.alert2":"1"}, "cbip-network-4g-usage_alert2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-alertsms2"><label class="col-sm-4 control-label" for="cbid.network.4g.alertsms2">Usage Alert Message</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control strmaxlength(70) required" name="cbid.network.4g.alertsms2" id="cbid.network.4g.alertsms2" value="Warning: Your data usage will soon exceed the data limit." strmaxlength="70" />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-alertsms2">
+		
+		cbi_d_add("cbi-network-4g-alertsms2", {"cbid.network.4g.alert2":"1"}, "cbip-network-4g-alertsms2");
+	</script>
+
+<div class="form-group" id="cbi-network-4g-smsphone2"><label class="col-sm-4 control-label" for="cbid.network.4g.smsphone2">Phone Number</label>
+		<div class="col-sm-5">
+<input type="text"class="form-control phone required" name="cbid.network.4g.smsphone2" id="cbid.network.4g.smsphone2" value=""  />	</div>
+		</div>
+
+
+<script type="text/javascript" id="cbip-network-4g-smsphone2">
+		
+		cbi_d_add("cbi-network-4g-smsphone2", {"cbid.network.4g.alert2":"1"}, "cbip-network-4g-smsphone2");
+	</script>
+
+
+			
+
+<!-- /nsection -->
+
+
+<div>
+<div class="form-group">
+		<div class="col-sm-offset-4 col-sm-5">
+		
+			<button class="btn btn-block btn-primary" type="submit" name="cbi.apply">Save &#38; Apply</button>
+		
+			<button class="btn btn-block btn-primary hidden" type="button" disabled=true>Please Wait...</button>
+		</div>
+	<script type="text/javascript">
+		$("[data-toggle='popover']").popover();
+		cbi_d_update();
+		cbi_init_message("Do you want to leave this page? Your changes may not be saved.");
+	</script>
+</form>
