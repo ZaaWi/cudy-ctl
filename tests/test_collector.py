@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from tests import fixture
 
-from cudy_collector import Config
+from cudy_collector import Config, parse
 from cudy_collector.collector import Collector, _path, ALLOWED_PATHS, FAST_ENDPOINTS, SLOW_ENDPOINTS
 from cudy_collector.mqtt import BaseEmitter
 
@@ -123,9 +123,9 @@ def test_state_blobs_undersize():
         assert size < col.config.max_payload_bytes, (topic, size)
 
 
-def test_slow_devices_emit_join_events_on_first_seen():
+def test_fast_devices_emit_join_events_on_first_seen():
     col, emitter = _collector()
-    col._run_batch(SLOW_ENDPOINTS, "slow")
+    col._run_batch(FAST_ENDPOINTS, "fast")
     kinds = {t for t, _, _ in emitter.published if t.startswith("events/")}
     assert "events/client_join" in kinds
 
@@ -133,6 +133,53 @@ def test_slow_devices_emit_join_events_on_first_seen():
     state = by["state/clients"][0]
     assert state["count"] == 4
     assert state["clients"][0]["mac"] == "D8:C4:97:F3:D3:CB"
+
+
+def test_cell_change_event():
+    col, emitter = _collector()
+    html = fixture("cellular.html")
+    col._poll_cellular(html)
+    changed = html.replace("186C60D", "186C60E").replace(">276\n", ">277\n", 1)
+    col._poll_cellular(changed)
+
+    events = [p for t, p, _ in emitter.published if t == "events/cell_change"]
+    assert len(events) == 1
+    assert events[0]["cell_id"] == "186C60E"
+    assert events[0]["pcid"] == 277
+    assert events[0]["previous_cell_id"] == "186C60D"
+    assert events[0]["previous_pcid"] == 276
+
+
+def test_ca_change_event():
+    col, emitter = _collector()
+    html = fixture("cellular.html")
+    col._poll_cellular(html)
+
+    extra = (
+        '<tr id="cbi-table-23"><td><div id="cbi-table-23-content">'
+        '<p class="form-control-static hidden-xs">SCC1</p></div></td>'
+        '<td><div id="cbi-table-23-data">'
+        '<p class="form-control-static hidden-xs">LTE BAND 3 / 20MHz</p>'
+        '</div></td></tr>'
+    )
+    col._poll_cellular(html.replace("</tbody>", extra + "</tbody>", 1))
+
+    events = [p for t, p, _ in emitter.published if t == "events/ca_change"]
+    assert len(events) == 1
+    assert events[0]["ca_count"] == 3
+    assert events[0]["scc_count"] == 2
+    assert events[0]["previous_ca_count"] == 2
+    assert events[0]["scc_list"][-1] == "LTE BAND 3 / 20MHz"
+
+
+def test_usage_config_numeric_fields():
+    col, emitter = _collector()
+    col._poll_usage_config(fixture("config_data.html"))
+    state = [p for t, p, _ in emitter.published if t == "state/usage_config"][-1]
+    assert state["monthly_stats_enabled"] is False
+    assert state["monthly_limit_bytes"] == 0
+    assert state["monthly_allowance_bytes"] == parse.size_to_bytes("10 GB")
+    assert state["total_used_bytes"] == parse.size_to_bytes("4382.99 GB")
 
 
 def test_all_paths_allowed_or_guard_ok():

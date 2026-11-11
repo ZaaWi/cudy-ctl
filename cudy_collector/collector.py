@@ -8,9 +8,10 @@ Safety model
 
 Polling cadence
 ---------------
-* fast set  (~60s): cellular status detail, data statistics, per-interface counters
-* slow set  (~300s): devices/devlist, mesh status + clients, wan/lan/wireless,
-  system, arp, ip4routes, usage config snapshot
+* fast set  (~60s): cellular status detail, data statistics, per-interface
+  counters, per-client live rates
+* slow set  (~300s): mesh status + clients, wan/lan/wireless, system, arp,
+  ip4routes, usage config snapshot
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import re
 import signal
 import threading
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
 
@@ -51,10 +53,10 @@ FAST_ENDPOINTS = [
     ("admin/network/gcom/status", {"detail": "1", "iface": "4g"}),
     ("admin/network/gcom/statistics", {"iface": "4g"}),
     ("admin/system/status/ifstat", {}),
+    ("admin/network/devices/devlist", {"detail": "1"}),
 ]
 
 SLOW_ENDPOINTS = [
-    ("admin/network/devices/devlist", {"detail": "1"}),
     ("admin/network/mesh/status", {}),
     ("admin/network/mesh/clients", {"clients": "all"}),
     ("admin/network/lan/status", {"detail": "1"}),
@@ -119,7 +121,9 @@ class Collector:
         self.emitter.publish(f"state/{area}", body, retain=True)
 
     def _event(self, kind: str, fields: Dict[str, Any]) -> None:
-        body = {"ts": _now(), "kind": kind}
+        # Events are non-retained and may be redelivered by QoS1. A stable id
+        # lets the API's Redis timeline deduplicate identical deliveries.
+        body = {"id": uuid.uuid4().hex, "ts": _now(), "kind": kind}
         body.update(fields)
         self.emitter.publish(f"events/{kind}", body)
 
@@ -137,6 +141,10 @@ class Collector:
         self._telemetry("ul_bandwidth", c["ul_bandwidth_mhz"], "MHz")
         self._telemetry("dl_bandwidth", c["dl_bandwidth_mhz"], "MHz")
         self._telemetry("connected", connected, "")
+        self._telemetry("pcid", c.get("pcid"))
+        self._telemetry("cell_id_num", c.get("cell_id_num"))
+        self._telemetry("ca_count", c.get("ca_count"))
+        self._telemetry("scc_count", c.get("scc_count"))
         self._telemetry("session_traffic_bytes", c.get("session_traffic_bytes"), "B")
         self._state("cellular", c)
 
@@ -151,6 +159,36 @@ class Collector:
         prev_ip = self.state.previous("cellular.public_ip")
         if prev_ip is not None and c.get("public_ip") and c["public_ip"] != prev_ip:
             self._event("public_ip", {"previous": prev_ip, "current": c["public_ip"]})
+
+        # Serving-cell and carrier-aggregation transitions. These are emitted
+        # once per change and persisted by the API into a durable timeline.
+        current_cell = (c.get("cell_id"), c.get("pcid"), c.get("band"))
+        prev_cell = self.state.previous("cellular.cell")
+        if (prev_cell is not None and current_cell != prev_cell
+                and current_cell[0] and current_cell[1] is not None and current_cell[2] is not None):
+            self._event("cell_change", {
+                "cell_id": current_cell[0],
+                "pcid": current_cell[1],
+                "band": current_cell[2],
+                "previous_cell_id": prev_cell[0],
+                "previous_pcid": prev_cell[1],
+                "previous_band": prev_cell[2],
+            })
+        self.state.set("cellular.cell", current_cell)
+
+        current_ca = (c.get("ca_count"), c.get("scc_count"))
+        prev_ca = self.state.previous("cellular.ca")
+        if prev_ca is not None and current_ca != prev_ca and current_ca[0] is not None:
+            self._event("ca_change", {
+                "ca_count": current_ca[0],
+                "scc_count": current_ca[1],
+                "pcc": c.get("pcc"),
+                "scc_list": c.get("scc_list") or [],
+                "previous_ca_count": prev_ca[0],
+                "previous_scc_count": prev_ca[1],
+            })
+        self.state.set("cellular.ca", current_ca)
+
         self.state.set("cellular.connected", connected)
         self.state.set("cellular.public_ip", c.get("public_ip"))
 
@@ -238,18 +276,38 @@ class Collector:
 
     def _poll_usage_config(self, html: str) -> None:
         cfg = parse.parse_config_data(html)
+        unit = cfg.get("Monthly Allowance Unit") or "GB"
+        total_unit = cfg.get("Total Allowance Unit") or unit
+
+        def size(field: str, field_unit: str) -> Optional[int]:
+            value = cfg.get(field)
+            if value is None or value == "":
+                return None
+            # "Total Used" already carries a unit ("4382.99 GB"); the limit
+            # fields are bare numbers that inherit the allowance unit.
+            if re.search(r"[A-Za-z]", value):
+                return parse.size_to_bytes(value)
+            return parse.size_to_bytes(f"{value} {field_unit}")
+
         self._state("usage_config", {
             "sim_slot": cfg.get("SIM Slot"),
             "monthly_stats": cfg.get("Monthly Data Statistics"),
+            "monthly_stats_enabled": cfg.get("Monthly Data Statistics") not in (None, "", "0"),
             "start_date": cfg.get("Start Date"),
             "total_used": cfg.get("Total Used"),
             "monthly_used": cfg.get("Monthly Used"),
+            "total_used_bytes": size("Total Used", total_unit),
+            "monthly_used_bytes": size("Monthly Used", unit),
             "total_correct": cfg.get("Total Correct"),
             "monthly_correct": cfg.get("Monthly Correct"),
             "total_limit": cfg.get("Total Limit"),
             "monthly_limit": cfg.get("Monthly Limit"),
+            "total_limit_bytes": size("Total Limit", total_unit),
+            "monthly_limit_bytes": size("Monthly Limit", unit),
             "total_allowance": cfg.get("Total Allowance"),
             "monthly_allowance": cfg.get("Monthly Allowance"),
+            "total_allowance_bytes": size("Total Allowance", total_unit),
+            "monthly_allowance_bytes": size("Monthly Allowance", unit),
             "total_allowance_unit": cfg.get("Total Allowance Unit"),
             "monthly_allowance_unit": cfg.get("Monthly Allowance Unit"),
             "alert_pct": cfg.get("Usage Alert"),

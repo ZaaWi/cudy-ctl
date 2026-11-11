@@ -79,6 +79,24 @@ def kv_table(html_frag: str) -> Dict[str, str]:
     return out
 
 
+def kv_values(html_frag: str, label: str) -> List[str]:
+    """Return every value for a label, preserving duplicate rows.
+
+    Carrier aggregation renders one row per component carrier. The plain
+    ``kv_table`` dict collapses duplicate ``SCC`` labels, so CA-aware callers
+    need this helper to see SCC1/SCC2/... rows.
+    """
+    pattern = re.compile(rf"^{re.escape(label)}\d*$", re.I)
+    out: List[str] = []
+    for r in rows(html_frag):
+        key = (r.get("content") or r.get("descr") or "").strip()
+        if pattern.match(key):
+            value = (r.get("data") or "").strip()
+            if value:
+                out.append(value)
+    return out
+
+
 def status_word(html_frag: str) -> str:
     """Return the last meaningful <th> header value (state / role / version)."""
     ths = [_clean(m.group(1)) for m in _TH.finditer(html_frag)]
@@ -138,11 +156,45 @@ def size_to_bytes(val: str) -> Optional[int]:
     return int(round(float(m.group(1)) * _UNIT_MULT[unit]))
 
 
+_HMS = re.compile(
+    r"^\s*(?:(?P<days>\d+)\s+Days?\s+)?"
+    r"(?P<hours>\d+):(?P<minutes>\d{2}):(?P<seconds>\d{2})\s*$",
+    re.I,
+)
+
+
 def _parse_hms(val: str) -> Optional[int]:
-    m = re.match(r"\s*(\d+):(\d{2}):(\d{2})\s*$", val)
-    if m:
-        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + int(m.group(3))
-    return None
+    """Parse ``HH:MM:SS`` or Cudy's ``N Day HH:MM:SS`` duration format.
+
+    The router uses the day-prefixed form for system uptime, modem connected
+    time and client online duration, e.g. ``26 Day 18:10:45``.
+    """
+    m = _HMS.match(val or "")
+    if not m:
+        return None
+    days = int(m.group("days") or 0)
+    return (
+        days * 86400
+        + int(m.group("hours")) * 3600
+        + int(m.group("minutes")) * 60
+        + int(m.group("seconds"))
+    )
+
+
+def _parse_cell_id_num(val: str) -> Optional[int]:
+    """Convert the router's cell ID (usually hex, e.g. ``186C60D``) to int."""
+    val = (val or "").strip()
+    if not val:
+        return None
+    try:
+        if val.lower().startswith("0x"):
+            return int(val, 16)
+        # Cudy reports hex. An all-digit 7-8 character value is still a hex
+        # ECI (28 bits max); only short all-digit values fall back to decimal.
+        base = 16 if re.search(r"[A-Fa-f]", val) or len(val) >= 7 else 10
+        return int(val, base)
+    except ValueError:
+        return None
 
 
 def _parse_signal(val: str) -> Optional[int]:
@@ -183,6 +235,12 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         v = _parse_size(kv.get(key, ""))
         return int(v) if v is not None else None
 
+    pcc = kv.get("PCC", "").strip()
+    scc_list = kv_values(html_frag, "SCC")
+    if not scc_list and kv.get("SCC", "").strip():
+        scc_list = [kv["SCC"].strip()]
+    cell_id = kv.get("Cell ID", "").strip()
+
     out: Dict[str, Any] = {
         "connected": connected,
         "network_type": kv.get("Network Type", "").strip(),
@@ -194,7 +252,8 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         "mode": kv.get("Mode", "").strip(),
         "mcc": kv.get("MCC", "").strip(),
         "mnc": kv.get("MNC", "").strip(),
-        "cell_id": kv.get("Cell ID", "").strip(),
+        "cell_id": cell_id,
+        "cell_id_num": _parse_cell_id_num(cell_id),
         "pcid": get_int("PCID"),
         "band": get_int("Band"),
         "ul_bandwidth_mhz": get_int("UL Bandwidth"),
@@ -203,8 +262,11 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         "rsrq": get_int("RSRQ"),
         "sinr": get_int("SINR"),
         "rssi": get_int("RSSI"),
-        "pcc": kv.get("PCC", "").strip(),
-        "scc": kv.get("SCC", "").strip(),
+        "pcc": pcc,
+        "scc": scc_list[0] if scc_list else "",
+        "scc_list": scc_list,
+        "scc_count": len(scc_list),
+        "ca_count": (1 if pcc else 0) + len(scc_list),
         "connected_seconds": _parse_hms(kv.get("Connected Time", "")),
         "session_traffic_bytes": session_bytes,
     }

@@ -24,10 +24,49 @@ def test_cellular_status():
     assert c["rsrq"] == -15
     assert c["sinr"] == 15
     assert c["rssi"] == 31
+    assert c["cell_id_num"] == int("186C60D", 16)
+    assert c["scc_list"] == ["LTE BAND 7\n/ 20MHz"]
+    assert c["scc_count"] == 1
+    assert c["ca_count"] == 2
     assert c["connected_seconds"] == 2 * 3600 + 5 * 60 + 46
     assert c["upload_bytes"] == parse.size_to_bytes("76.12 MB")
     assert c["download_bytes"] == parse.size_to_bytes("101.96 MB")
     assert c["session_traffic_bytes"] == c["upload_bytes"] + c["download_bytes"]
+
+
+def test_parse_cell_id_num():
+    assert parse._parse_cell_id_num("186C60D") == int("186C60D", 16)
+    assert parse._parse_cell_id_num("0x186C60D") == int("186C60D", 16)
+    # A 7-8 character all-digit value is still a hex ECI.
+    assert parse._parse_cell_id_num("1234567") == int("1234567", 16)
+    # Short all-digit values are treated as decimal cell IDs.
+    assert parse._parse_cell_id_num("12345") == 12345
+    assert parse._parse_cell_id_num("") is None
+    assert parse._parse_cell_id_num("not-a-cell") is None
+
+
+def test_parse_hms_supports_day_prefix():
+    assert parse._parse_hms("26 Day 18:10:45") == 26 * 86400 + 18 * 3600 + 10 * 60 + 45
+    assert parse._parse_hms("22 Day 00:04:03") == 22 * 86400 + 4 * 60 + 3
+    assert parse._parse_hms("1 Days 2:03:04") == 86400 + 2 * 3600 + 3 * 60 + 4
+    assert parse._parse_hms("02:05:46") == 2 * 3600 + 5 * 60 + 46
+    assert parse._parse_hms("") is None
+    assert parse._parse_hms("not a duration") is None
+
+
+def test_cellular_multiple_scc_rows():
+    extra = (
+        '<tr id="cbi-table-23"><td><div id="cbi-table-23-content">'
+        '<p class="form-control-static hidden-xs">SCC1</p></div></td>'
+        '<td><div id="cbi-table-23-data">'
+        '<p class="form-control-static hidden-xs">LTE BAND 3 / 20MHz</p>'
+        '</div></td></tr>'
+    )
+    html = fixture("cellular.html").replace("</tbody>", extra + "</tbody>", 1)
+    c = parse.parse_cellular_status(html)
+    assert c["scc_list"] == ["LTE BAND 7\n/ 20MHz", "LTE BAND 3 / 20MHz"]
+    assert c["scc_count"] == 2
+    assert c["ca_count"] == 3
 
 
 def test_statistics():
@@ -108,6 +147,12 @@ def test_system():
     assert s["firmware"] == "2.1.10 DE"
     assert s["uptime_seconds"] == 1 * 3600 + 53 * 60 + 11
     assert s["local_time"] == "2026-09-13 18:22:09"
+
+
+def test_system_uptime_with_day_prefix():
+    html = fixture("system.html").replace("01:53:11", "26 Day 18:10:45")
+    s = parse.parse_system_status(html)
+    assert s["uptime_seconds"] == 26 * 86400 + 18 * 3600 + 10 * 60 + 45
 
 
 def test_wan_not_connected():
