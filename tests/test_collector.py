@@ -123,16 +123,85 @@ def test_state_blobs_undersize():
         assert size < col.config.max_payload_bytes, (topic, size)
 
 
-def test_fast_devices_emit_join_events_on_first_seen():
+def test_devices_seed_without_join_flood_on_first_poll():
     col, emitter = _collector()
-    col._run_batch(FAST_ENDPOINTS, "fast")
+    col._poll_devices(fixture("devlist.html"))
+
     kinds = {t for t, _, _ in emitter.published if t.startswith("events/")}
-    assert "events/client_join" in kinds
+    assert kinds == set(), "first poll must seed clients.map without replaying joins"
+    assert len(col.state.previous("clients.map")) == 4
 
     by = _by_area(emitter)
     state = by["state/clients"][0]
     assert state["count"] == 4
     assert state["clients"][0]["mac"] == "D8:C4:97:F3:D3:CB"
+
+    # A second identical poll is a no-op for the event timeline.
+    col._poll_devices(fixture("devlist.html"))
+    kinds = {t for t, _, _ in emitter.published if t.startswith("events/")}
+    assert kinds == set()
+
+
+def test_devices_emit_join_after_seed_and_leave_with_identity():
+    col, emitter = _collector()
+    col._poll_devices(fixture("devlist.html"))
+
+    # Forget the baseline: the next poll reports every connected device as new.
+    col.state.set("clients.map", {})
+    col._poll_devices(fixture("devlist.html"))
+    joins = [p for t, p, _ in emitter.published if t == "events/client_join"]
+    assert len(joins) == 4
+    assert {j["mac"] for j in joins} == {
+        "D8:C4:97:F3:D3:CB", "8A:D5:69:17:26:CF", "88:A2:9E:3E:2B:71", "2C:81:58:FF:D2:C2"
+    }
+
+    col._poll_devices("<html></html>")
+    leaves = {p["mac"]: p for t, p, _ in emitter.published if t == "events/client_leave"}
+    assert len(leaves) == 4
+    assert leaves["D8:C4:97:F3:D3:CB"]["hostname"] == "archawi"
+    assert leaves["D8:C4:97:F3:D3:CB"]["ip"] == "192.168.10.132"
+
+
+def test_sub_minute_reconnect_detected_by_counter_regression():
+    col, emitter = _collector()
+    html = fixture("cellular.html")
+    col._poll_cellular(html)
+    # Same connected boolean, but the modem's connected timer restarted: a PDP
+    # drop + re-attach happened between the two 60s polls.
+    reset = html.replace("02:05:46", "00:00:10")
+    assert reset != html
+    col._poll_cellular(reset)
+
+    events = [p for t, p, _ in emitter.published if t == "events/connectivity"]
+    assert len(events) == 1
+    assert events[0]["state"] == "up"
+    assert events[0]["previous"] == "down"
+    assert events[0]["reason"] == "counter_reset"
+
+
+def test_reboot_detected_by_uptime_regression():
+    col, emitter = _collector()
+    html = fixture("system.html")
+    col._poll_system(html)
+    rebooted = html.replace("01:53:11", "00:01:00")
+    assert rebooted != html
+    col._poll_system(rebooted)
+
+    events = [p for t, p, _ in emitter.published if t == "events/reboot"]
+    assert len(events) == 1
+    assert events[0]["previous_uptime"] == 1 * 3600 + 53 * 60 + 11
+    assert events[0]["uptime"] == 60
+
+
+def test_wireless_publishes_both_radios():
+    col, emitter = _collector()
+    col._run_batch(SLOW_ENDPOINTS, "slow")
+    wireless = [p for t, p, _ in emitter.published if t == "state/wireless"][-1]
+    assert set(wireless["wlan24"]) >= {"ssid", "channel", "iface"}
+    assert set(wireless["wlan5"]) >= {"ssid", "channel", "iface"}
+    assert wireless["wlan24"]["iface"] == "wlan00"
+    assert wireless["wlan5"]["iface"] == "wlan10"
+    assert {r["iface"] for r in wireless["radios"]} == {"wlan00", "wlan10"}
 
 
 def test_cell_change_event():

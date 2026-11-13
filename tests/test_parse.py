@@ -37,10 +37,14 @@ def test_cellular_status():
 def test_parse_cell_id_num():
     assert parse._parse_cell_id_num("186C60D") == int("186C60D", 16)
     assert parse._parse_cell_id_num("0x186C60D") == int("186C60D", 16)
-    # A 7-8 character all-digit value is still a hex ECI.
+    # Cudy always renders the E-UTRAN Cell ID in hex, even when every digit
+    # happens to be 0-9.
     assert parse._parse_cell_id_num("1234567") == int("1234567", 16)
-    # Short all-digit values are treated as decimal cell IDs.
-    assert parse._parse_cell_id_num("12345") == 12345
+    assert parse._parse_cell_id_num("101234") == int("101234", 16)
+    assert parse._parse_cell_id_num("12345") == int("12345", 16)
+    # An explicit decimal marker overrides the hex default.
+    assert parse._parse_cell_id_num("0d12345") == 12345
+    assert parse._parse_cell_id_num("dec:12345") == 12345
     assert parse._parse_cell_id_num("") is None
     assert parse._parse_cell_id_num("not-a-cell") is None
 
@@ -78,13 +82,70 @@ def test_statistics():
 
 def test_ifstat():
     stats = parse.ifstat(fixture("ifstat.html"))
-    assert set(stats) == {"~${WN001}", "1", "LAN", "Cellular"}
+    # WLAN rows are keyed by radio position, not by the rendered SSID/index.
+    assert set(stats) == {"wlan24", "wlan5", "LAN", "Cellular"}
+    wlan24 = stats["wlan24"]
+    assert wlan24["name"] == "~${WN001}"
+    assert wlan24["label"] == "WLAN 2.4G"
+    assert wlan24["section"] == "WLAN"
+    assert wlan24["idx"] == 0
+    wlan5 = stats["wlan5"]
+    assert wlan5["name"] == "1"
+    assert wlan5["label"] == "WLAN 5G"
+    assert wlan5["idx"] == 1
     lan = stats["LAN"]
     assert lan["txbytes"] == 83990938
     assert lan["rxbytes"] == 71447011
+    assert lan["section"] == "LAN"
     cell = stats["Cellular"]
     assert cell["txbytes"] == 77887348
     assert cell["rxbytes"] == 102834441
+
+
+def test_ifstat_wlan_names_do_not_change_metric_keys():
+    # A Wi-Fi SSID change must not rename the telemetry series.
+    html = fixture("ifstat.html").replace("~${WN001}", "HomeWifi").replace(">1<", ">HomeWifi5G<")
+    stats = parse.ifstat(html)
+    assert set(stats) == {"wlan24", "wlan5", "LAN", "Cellular"}
+    assert stats["wlan24"]["name"] == "HomeWifi"
+    assert stats["wlan24"]["label"] == "WLAN 2.4G"
+    assert stats["wlan5"]["name"] == "HomeWifi5G"
+    assert stats["wlan5"]["label"] == "WLAN 5G"
+
+
+def _kv_row(idx: int, label: str, value: str) -> str:
+    return (
+        f'<tr id="cbi-table-{idx}"><td><div id="cbi-table-{idx}-content">'
+        f'<p class="form-control-static hidden-xs">{label}</p></div></td>'
+        f'<td><div id="cbi-table-{idx}-data">'
+        f'<p class="form-control-static hidden-xs">{value}</p></div></td></tr>'
+    )
+
+
+def test_kv_values_skips_placeholder_rows():
+    html = "".join([
+        _kv_row(1, "SCC", "-"),
+        _kv_row(2, "SCC1", "---"),
+        _kv_row(3, "SCC2", "None"),
+        _kv_row(4, "SCC3", "N/A"),
+        _kv_row(5, "SCC4", "LTE BAND 7 / 20MHz"),
+    ])
+    assert parse.kv_values(html, "SCC") == ["LTE BAND 7 / 20MHz"]
+
+
+def test_cellular_inactive_scc_placeholder_is_not_a_carrier():
+    import re
+    html = re.sub(
+        r'(<div id="cbi-table-22-data">.*?)LTE BAND 7\s*/\s*20MHz',
+        r"\1-",
+        fixture("cellular.html"),
+        count=1,
+        flags=re.S,
+    )
+    c = parse.parse_cellular_status(html)
+    assert c["scc_list"] == []
+    assert c["scc_count"] == 0
+    assert c["ca_count"] == 1
 
 
 def test_devlist():

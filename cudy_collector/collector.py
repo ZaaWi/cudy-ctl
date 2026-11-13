@@ -61,7 +61,8 @@ SLOW_ENDPOINTS = [
     ("admin/network/mesh/clients", {"clients": "all"}),
     ("admin/network/lan/status", {"detail": "1"}),
     ("admin/network/wan/status", {"detail": "1", "iface": "wan"}),
-    ("admin/network/wireless/status", {}),
+    ("admin/network/wireless/status", {"iface": "wlan00"}),
+    ("admin/network/wireless/status", {"iface": "wlan10"}),
     ("admin/system/status", {}),
     ("admin/system/status/arp", {}),
     ("admin/system/status/ip4routes", {}),
@@ -92,6 +93,7 @@ class Collector:
         self._last_fast_ok = 0.0
         self._last_slow_ok = 0.0
         self._progress = {"fast": time.monotonic(), "slow": time.monotonic()}
+        self._wireless_radios: Dict[str, Dict[str, Any]] = {}
         self._threads: list[threading.Thread] = []
         self._stop = threading.Event()
         self._httpd: Optional[ThreadingHTTPServer] = None
@@ -149,10 +151,25 @@ class Collector:
         self._state("cellular", c)
 
         prev_connected = self.state.previous("cellular.connected")
+        prev_conn_sec = self.state.previous("cellular.connected_seconds")
+        conn_sec = c.get("connected_seconds")
         if prev_connected is not None and connected != prev_connected:
             self._event("connectivity", {
                 "state": "up" if connected else "down",
                 "previous": "up" if prev_connected else "down",
+                "public_ip": c.get("public_ip"),
+                "cell_id": c.get("cell_id"),
+            })
+        # A PDP context drop + re-attach can complete between two 60s polls, so
+        # the boolean above never changes. A monotonic regression in the modem's
+        # connected timer proves the link reconnected in that window.
+        if (prev_connected and connected
+                and prev_conn_sec is not None and conn_sec is not None
+                and conn_sec < prev_conn_sec):
+            self._event("connectivity", {
+                "state": "up",
+                "previous": "down",
+                "reason": "counter_reset",
                 "public_ip": c.get("public_ip"),
                 "cell_id": c.get("cell_id"),
             })
@@ -190,6 +207,7 @@ class Collector:
         self.state.set("cellular.ca", current_ca)
 
         self.state.set("cellular.connected", connected)
+        self.state.set("cellular.connected_seconds", conn_sec)
         self.state.set("cellular.public_ip", c.get("public_ip"))
 
         if connected:
@@ -222,18 +240,26 @@ class Collector:
         self._state("clients", {"clients": clients, "count": len(clients)})
         self._telemetry("clients_count", len(clients))
 
-        prev = set((self.state.previous("clients.set") or "").split(","))
-        prev.discard("")
-        curr = {c["mac"] for c in clients if c.get("mac")}
-
         by_mac = {c["mac"]: c for c in clients if c.get("mac")}
-        for mac in curr - prev:
+        prev_map = self.state.previous("clients.map")
+        if prev_map is None:
+            # First poll after a collector restart: seed the baseline without
+            # replaying client_join for every already-connected device.
+            self.state.set("clients.map", by_mac)
+            return
+
+        for mac in by_mac.keys() - prev_map.keys():
             c = by_mac[mac]
             self._event("client_join", {"mac": mac, "hostname": c.get("hostname"),
                                         "ip": c.get("ip"), "conn_type": c.get("conn_type")})
-        for mac in prev - curr:
-            self._event("client_leave", {"mac": mac})
-        self.state.set("clients.set", ",".join(sorted(curr)))
+        for mac in prev_map.keys() - by_mac.keys():
+            previous = prev_map.get(mac) or {}
+            self._event("client_leave", {
+                "mac": mac,
+                "hostname": previous.get("hostname"),
+                "ip": previous.get("ip"),
+            })
+        self.state.set("clients.map", by_mac)
 
     def _poll_mesh(self, html: str) -> None:
         self._state("mesh", parse.parse_mesh_status(html))
@@ -248,11 +274,28 @@ class Collector:
     def _poll_wan(self, html: str) -> None:
         self._state("wan", parse.parse_wan_status(html))
 
-    def _poll_wireless(self, html: str) -> None:
-        self._state("wireless", parse.parse_wireless_status(html))
+    def _poll_wireless(self, html: str, params: Optional[Dict[str, str]] = None) -> None:
+        iface = (params or {}).get("iface") or "wlan00"
+        radio = parse.parse_wireless_status(html)
+        radio["iface"] = iface
+        self._wireless_radios[iface] = radio
+        payload: Dict[str, Any] = {
+            "radios": [self._wireless_radios[k] for k in sorted(self._wireless_radios)]
+        }
+        if "wlan00" in self._wireless_radios:
+            payload["wlan24"] = self._wireless_radios["wlan00"]
+        if "wlan10" in self._wireless_radios:
+            payload["wlan5"] = self._wireless_radios["wlan10"]
+        self._state("wireless", payload)
 
     def _poll_system(self, html: str) -> None:
-        self._state("system", parse.parse_system_status(html))
+        system = parse.parse_system_status(html)
+        uptime = system.get("uptime_seconds")
+        prev_uptime = self.state.previous("system.uptime_seconds")
+        if prev_uptime is not None and uptime is not None and uptime < prev_uptime:
+            self._event("reboot", {"previous_uptime": prev_uptime, "uptime": uptime})
+        self.state.set("system.uptime_seconds", uptime)
+        self._state("system", system)
 
     def _poll_arp(self, html: str) -> None:
         self._state("arp", {"entries": parse.parse_arp(html)})
@@ -344,7 +387,10 @@ class Collector:
                 elif not re.search(r'cbi-table|class=[\"\']form-group', html):
                     raise ValueError("unrecognized router page")
                 handler = self._HANDLERS[path]
-                handler(self, html)
+                if path == "admin/network/wireless/status":
+                    handler(self, html, params)
+                else:
+                    handler(self, html)
             except Exception as exc:
                 ok = False
                 LOG.warning("[%s] %s failed: %s", tag, path, exc)

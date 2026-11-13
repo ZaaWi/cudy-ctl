@@ -29,6 +29,13 @@ _SELECTED = re.compile(
     r'id="([^"]+)"[^>]*value="([^"]*)"[^>]*(selected="selected")?', re.S
 )
 
+# LuCI renders empty/inactive table cells as a dash or literal placeholder.
+_PLACEHOLDERS = {"-", "---", "--", "None", "none", "N/A", "n/a"}
+
+
+def _is_placeholder(value: str) -> bool:
+    return value.strip() in _PLACEHOLDERS
+
 
 def _clean(s: str) -> str:
     """Strip tags, drop icon glyphs, unescape entities, collapse whitespace."""
@@ -92,7 +99,8 @@ def kv_values(html_frag: str, label: str) -> List[str]:
         key = (r.get("content") or r.get("descr") or "").strip()
         if pattern.match(key):
             value = (r.get("data") or "").strip()
-            if value:
+            # Inactive SCC rows render "-"/"---"/"None"; they are not carriers.
+            if value and not _is_placeholder(value):
                 out.append(value)
     return out
 
@@ -116,14 +124,32 @@ def tables_by_legend(html_frag: str) -> Dict[str, List[Dict[str, str]]]:
 
 
 def ifstat(html_frag: str) -> Dict[str, Dict[str, Any]]:
-    """Return {iface_name: {txbytes,rxbytes,txpkts,rxpkts,txerrs,txdrop,rxerrs,rxdrop}}."""
+    """Return canonical interface counters keyed by stable metric prefix.
+
+    WLAN rows are keyed by radio position rather than by their rendered name:
+    LuCI emits obfuscated SSIDs (``~${WN001}``) and bare indexes (``1``), and
+    those change whenever the Wi-Fi configuration changes. Index 0 is the
+    2.4 GHz radio and index 1 is the 5 GHz radio. Each record keeps the raw
+    ``name`` plus a clean ``label`` and its ``section``/``idx``.
+    """
     out: Dict[str, Dict[str, Any]] = {}
-    for rows_section in tables_by_legend(html_frag).values():
-        for r in rows_section:
-            name = r.get("name") or r.get("iface")
+    for section, rows_section in tables_by_legend(html_frag).items():
+        for idx, r in enumerate(rows_section):
+            name = (r.get("name") or r.get("iface") or "").strip()
             if not name:
                 continue
-            out[name] = dict(
+            key = name
+            label = name
+            if section.upper() == "WLAN":
+                if idx == 0:
+                    key, label = "wlan24", "WLAN 2.4G"
+                elif idx == 1:
+                    key, label = "wlan5", "WLAN 5G"
+            out[key] = dict(
+                name=name,
+                label=label,
+                section=section,
+                idx=idx,
                 txbytes=int(r.get("txbyte") or 0),
                 rxbytes=int(r.get("rxbyte") or 0),
                 txpkts=int(r.get("txpkts") or 0),
@@ -182,17 +208,24 @@ def _parse_hms(val: str) -> Optional[int]:
 
 
 def _parse_cell_id_num(val: str) -> Optional[int]:
-    """Convert the router's cell ID (usually hex, e.g. ``186C60D``) to int."""
+    """Convert the router's cell ID to int.
+
+    Cudy's LuCI ``gcom/status`` always renders the 28-bit E-UTRAN Cell
+    Identifier in hexadecimal without a ``0x`` prefix, so parse it as base 16
+    even when every digit happens to be 0-9. Only an explicit decimal marker
+    (``0d``, ``d:`` or ``dec:``) selects base 10.
+    """
     val = (val or "").strip()
     if not val:
         return None
+    low = val.lower()
     try:
-        if val.lower().startswith("0x"):
+        if low.startswith("0x"):
             return int(val, 16)
-        # Cudy reports hex. An all-digit 7-8 character value is still a hex
-        # ECI (28 bits max); only short all-digit values fall back to decimal.
-        base = 16 if re.search(r"[A-Fa-f]", val) or len(val) >= 7 else 10
-        return int(val, base)
+        for prefix in ("0d", "d:", "dec:"):
+            if low.startswith(prefix):
+                return int(val[len(prefix):].strip(), 10)
+        return int(val, 16)
     except ValueError:
         return None
 
@@ -236,9 +269,13 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         return int(v) if v is not None else None
 
     pcc = kv.get("PCC", "").strip()
+    if _is_placeholder(pcc):
+        pcc = ""
     scc_list = kv_values(html_frag, "SCC")
-    if not scc_list and kv.get("SCC", "").strip():
-        scc_list = [kv["SCC"].strip()]
+    if not scc_list:
+        fallback = kv.get("SCC", "").strip()
+        if fallback and not _is_placeholder(fallback):
+            scc_list = [fallback]
     cell_id = kv.get("Cell ID", "").strip()
 
     out: Dict[str, Any] = {
