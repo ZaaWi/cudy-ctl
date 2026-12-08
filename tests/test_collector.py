@@ -6,7 +6,7 @@ from collections import defaultdict
 
 from tests import fixture
 
-from cudy_collector import Config, parse
+from cudy_collector import Config
 from cudy_collector.collector import Collector, _path, ALLOWED_PATHS, FAST_ENDPOINTS, SLOW_ENDPOINTS
 from cudy_collector.mqtt import BaseEmitter
 
@@ -102,6 +102,17 @@ def test_telemetry_topics_published():
     rsrp = by["telemetry/rsrp"][0]
     assert rsrp["value"] == -74
     assert rsrp["unit"] == "dBm"
+    for metric, expected in {
+        "current_bytes": 136_560_000,
+        "monthly_bytes": 307_190_000_000,
+        "total_bytes": 4_383_000_000_000,
+        "cellular_rx_bytes": 102_834_441,
+        "cellular_tx_bytes": 77_887_348,
+    }.items():
+        payload, = by[f"telemetry/{metric}"]
+        assert type(payload["value"]) is int
+        assert payload["value"] == expected
+        assert payload["unit"] == "B"
 
 
 def test_telemetry_not_retained_state_is_retained():
@@ -247,8 +258,9 @@ def test_usage_config_numeric_fields():
     state = [p for t, p, _ in emitter.published if t == "state/usage_config"][-1]
     assert state["monthly_stats_enabled"] is False
     assert state["monthly_limit_bytes"] == 0
-    assert state["monthly_allowance_bytes"] == parse.size_to_bytes("10 GB")
-    assert state["total_used_bytes"] == parse.size_to_bytes("4382.99 GB")
+    assert state["monthly_allowance_bytes"] == 10_000_000_000
+    assert state["monthly_used_bytes"] == 307_180_000_000
+    assert state["total_used_bytes"] == 4_382_990_000_000
 
 
 def test_all_paths_allowed_or_guard_ok():

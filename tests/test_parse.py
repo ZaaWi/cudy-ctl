@@ -1,3 +1,5 @@
+import pytest
+
 from tests import fixture
 
 from cudy_collector import parse
@@ -29,9 +31,9 @@ def test_cellular_status():
     assert c["scc_count"] == 1
     assert c["ca_count"] == 2
     assert c["connected_seconds"] == 2 * 3600 + 5 * 60 + 46
-    assert c["upload_bytes"] == parse.size_to_bytes("76.12 MB")
-    assert c["download_bytes"] == parse.size_to_bytes("101.96 MB")
-    assert c["session_traffic_bytes"] == c["upload_bytes"] + c["download_bytes"]
+    assert c["upload_bytes"] == 76_120_000
+    assert c["download_bytes"] == 101_960_000
+    assert c["session_traffic_bytes"] == 178_080_000
 
 
 def test_parse_cell_id_num():
@@ -73,11 +75,40 @@ def test_cellular_multiple_scc_rows():
     assert c["ca_count"] == 3
 
 
+@pytest.mark.parametrize(("value", "expected"), [
+    ("0 B", 0),
+    ("42 B", 42),
+    ("123", 123),
+    (" 1.25kb ", 1_250),
+    ("1.25 MB", 1_250_000),
+    ("307.19 GB", 307_190_000_000),
+    ("1.25 TB", 1_250_000_000_000),
+    ("1.25 KiB", 1_280),
+    ("1.25 MiB", 1_310_720),
+    ("1.25 GiB", 1_342_177_280),
+    ("1.25 TiB", 1_374_389_534_720),
+    (".1 KiB", 102),
+    ("1.5 B", 2),
+    ("2.5 B", 2),
+    ("9007199254740993 B", 9_007_199_254_740_993),
+])
+def test_size_to_bytes(value, expected):
+    assert parse.size_to_bytes(value) == expected
+
+
+@pytest.mark.parametrize("value", [
+    "", " ", "-", ".", "1.2.3 GB", "-1 B", "GB", "1 XB", "1 MB/s", "1 GB extra",
+])
+def test_size_to_bytes_rejects_invalid_text(value):
+    assert parse.size_to_bytes(value) is None
+
+
 def test_statistics():
-    s = parse.parse_statistics(fixture("statistics.html"))
-    assert s["current_bytes"] == parse.size_to_bytes("136.56 MB")
-    assert s["monthly_bytes"] == parse.size_to_bytes("307.19 GB")
-    assert s["total_bytes"] == parse.size_to_bytes("4383.00 GB")
+    assert parse.parse_statistics(fixture("statistics.html")) == {
+        "current_bytes": 136_560_000,
+        "monthly_bytes": 307_190_000_000,
+        "total_bytes": 4_383_000_000_000,
+    }
 
 
 def test_ifstat():

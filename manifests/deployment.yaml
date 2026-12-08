@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: collector
-          image: docker.io/mhmdzawi/cudy-collector:local-94590dd6dd728caa
+          image: docker.io/mhmdzawi/cudy-collector:local-b90de7651b0cb7b2
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

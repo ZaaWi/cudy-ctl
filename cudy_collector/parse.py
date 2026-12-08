@@ -13,6 +13,7 @@ The HTML fragments are the same structures captured in /tmp/opencode/probe_*.htm
 import html
 import json
 import re
+from fractions import Fraction
 from html.parser import HTMLParser
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -170,16 +171,32 @@ def _parse_size(val: str) -> Optional[float]:
     return float(m.group(1))
 
 
-_UNIT_MULT = {"B": 1.0, "KB": 1024.0, "MB": 1024.0 ** 2, "GB": 1024.0 ** 3, "TB": 1024.0 ** 4}
+_UNIT_MULT = {
+    "B": 1,
+    "KB": 1000,
+    "MB": 1000 ** 2,
+    "GB": 1000 ** 3,
+    "TB": 1000 ** 4,
+    "KIB": 1024,
+    "MIB": 1024 ** 2,
+    "GIB": 1024 ** 3,
+    "TIB": 1024 ** 4,
+}
+_BYTE_SIZE = re.compile(r"\s*(\d+(?:\.\d*)?|\.\d+)\s*(B|[KMGT]i?B)?\s*", re.I)
 
 
 def size_to_bytes(val: str) -> Optional[int]:
-    """Parse '136.56 MB'/'307.19 GB' into plain bytes (None if unparseable)."""
-    m = re.match(r"\s*([\d.]+)\s*(B|KB|MB|GB|TB)?\s*$", val, re.I)
+    """Convert a displayed size to whole bytes, or return None for invalid text.
+
+    B and unitless values count bytes. KB through TB use decimal powers of
+    1000, as in the LT18 LuCI traffic display. KiB through TiB use binary
+    powers of 1024. Fractional bytes round to the nearest integer, ties to even.
+    """
+    m = _BYTE_SIZE.fullmatch(val)
     if not m:
         return None
     unit = (m.group(2) or "B").upper()
-    return int(round(float(m.group(1)) * _UNIT_MULT[unit]))
+    return round(Fraction(m.group(1)) * _UNIT_MULT[unit])
 
 
 _HMS = re.compile(
@@ -313,6 +330,7 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
 
 
 def parse_statistics(html_frag: str) -> Dict[str, Optional[int]]:
+    """Convert the rounded Current, Monthly and Total Traffic display values."""
     kv = kv_table(html_frag)
     return {
         "current_bytes": size_to_bytes(kv.get("Current Traffic:", "")),
