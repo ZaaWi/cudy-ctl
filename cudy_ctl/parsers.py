@@ -1,6 +1,6 @@
 """Tolerant parsers for the Cudy LuCI page fragments (CBI tables) and JSON endpoints.
 
-The HTML fragments are the same structures captured in /tmp/opencode/probe_*.html:
+The HTML fragments use the following structures:
 
 * JSDoc-free CBI tables: rows `<tr id="cbi-table-N">` containing cells
   `<div id="cbi-table-N-<colname>">…<p class="form-control-static hidden-xs">TEXT</p>…</div>`.
@@ -65,15 +65,19 @@ def _cell_text(cell: str) -> str:
 
 def rows(html_frag: str) -> Iterator[Dict[str, str]]:
     """Yield one dict per CBI table row: {column_name: text_value}."""
-    for rm in _ROW.finditer(html_frag):
-        row_html = rm.group(0)
-        row: Dict[str, str] = {}
-        for cm in _CELL.finditer(row_html):
-            col, cell = cm.group(1), cm.group(2)
-            row[col] = _cell_text(cell)
-            row[f"{col}__raw"] = cell
+    for match in _ROW.finditer(html_frag):
+        row = _row_cells(match.group(0))
         if row:
             yield row
+
+
+def _row_cells(row_html: str) -> Dict[str, str]:
+    row = {}
+    for match in _CELL.finditer(row_html):
+        column, cell = match.groups()
+        row[column] = _cell_text(cell)
+        row[f"{column}__raw"] = cell
+    return row
 
 
 def kv_table(html_frag: str) -> Dict[str, str]:
@@ -268,7 +272,7 @@ def _parse_toggle_on(cell_html: str) -> bool:
     return bool(icon and icon.group(1) == "on")
 
 
-def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
+def parse_cellular_status(html_frag: str, *, redact_pii: bool = True) -> Dict[str, Any]:
     """Normalize the gcom/status detail page into telemetry-ready fields."""
     kv = kv_table(html_frag)
     connected = status_word(html_frag) == "Connected"
@@ -300,9 +304,6 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         "network_type": kv.get("Network Type", "").strip(),
         "public_ip": kv.get("Public IP", "").strip(),
         "ip_address": kv.get("IP Address", "").strip(),
-        "imsi": kv.get("IMSI", "").strip(),
-        "imei": kv.get("IMEI", "").strip(),
-        "iccid": kv.get("ICCID", "").strip(),
         "mode": kv.get("Mode", "").strip(),
         "mcc": kv.get("MCC", "").strip(),
         "mnc": kv.get("MNC", "").strip(),
@@ -324,6 +325,8 @@ def parse_cellular_status(html_frag: str) -> Dict[str, Any]:
         "connected_seconds": _parse_hms(kv.get("Connected Time", "")),
         "session_traffic_bytes": session_bytes,
     }
+    if not redact_pii:
+        out.update({key.lower(): kv.get(key, "").strip() for key in ("IMSI", "IMEI", "ICCID")})
     if connected and up_s and dl_s:
         out.update(upload_bytes=up_bytes, download_bytes=dl_bytes)
     return out
@@ -552,3 +555,40 @@ class _ConfigInputs(HTMLParser):
     def handle_data(self, data):
         if self.text_key:
             self.values[self.text_key] = self.values.get(self.text_key, "") + data.strip()
+
+
+def device_internet_field(html_frag: str, mac: str) -> str:
+    """Find the CBI Internet field for an exact MAC in the device table."""
+    matches = []
+    for match in _ROW.finditer(html_frag):
+        row_html = match.group(0)
+        devices = parse_devices(row_html)
+        if devices and devices[0]["mac"].casefold() == mac.casefold():
+            field = f"cbid.table.{match.group(1)}.internet"
+            if re.search(rf"""name=["']{re.escape(field)}["']""", row_html):
+                matches.append(field)
+    if len(matches) != 1:
+        raise ValueError("device has no unique LuCI Internet control field")
+    return matches[0]
+
+
+def at_output(html_frag: str) -> str:
+    match = re.search(
+        r"""<textarea\b[^>]*\bid=["']cbid\.atcmd\.1\._custom["'][^>]*>(.*?)</textarea>""",
+        html_frag, re.I | re.S,
+    )
+    return html.unescape(match.group(1)).strip() if match else ""
+
+
+def sms_messages(html_frag: str) -> list[dict[str, str]]:
+    """Read visible SMS previews and the message ID from a row's SMS action link."""
+    messages = []
+    for match in _ROW.finditer(html_frag):
+        source = match.group(0)
+        fields = {key: value for key, value in _row_cells(source).items() if not key.endswith("__raw")}
+        if fields:
+            action = re.search(r"(?:readsms|delsms)\?[^\s\"'<>]*?\bcfg=([A-Za-z0-9_-]+)", html.unescape(source))
+            if action:
+                fields.setdefault("cfg", action[1])
+            messages.append(fields)
+    return messages

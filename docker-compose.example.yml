@@ -1,0 +1,18 @@
+services:
+  cudy-ctl:
+    build: .
+    command: ["daemon", "--sink", "prometheus", "--listen", ":8080"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      CUDY_BASE_URL: "${CUDY_BASE_URL:?Set the router URL}"
+      CUDY_USER: "${CUDY_USER:-admin}"
+      CUDY_PASSWORD: "${CUDY_PASSWORD:?Set the router password}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3

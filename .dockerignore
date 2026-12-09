@@ -2,5 +2,7 @@
 !Dockerfile
 !pyproject.toml
 !README.md
-!cudy_collector/
-!cudy_collector/*.py
+!cudy_ctl/
+!cudy_ctl/**
+**/__pycache__/
+**/*.py[cod]

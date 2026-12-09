@@ -1,51 +1,40 @@
 """End-to-end smoke test: replay saved probe captures through the Collector
-with a stub router client and a capturing console-level emitter.
+with a stub router client and a capturing sink.
 """
-import json
+import pytest
 from collections import defaultdict
 
 from tests import fixture
 
-from cudy_collector import Config
-from cudy_collector.collector import Collector, _path, ALLOWED_PATHS, FAST_ENDPOINTS, SLOW_ENDPOINTS
-from cudy_collector.mqtt import BaseEmitter
+from cudy_ctl.client import ALLOWED_PATHS, ReadOnlyRouterClient, SafetyViolation, query_path
+from cudy_ctl.collector import Collector, fast_endpoints, slow_endpoints
 
 
-class CapturingEmitter(BaseEmitter):
+class CapturingSink:
     def __init__(self) -> None:
-        self.published: list[tuple[str, dict, bool]] = []
-        self._connected = True
+        self.published: list[tuple[str, dict]] = []
 
     def connect(self) -> None:
         pass
 
-    def disconnect(self) -> None:
+    def close(self) -> None:
         pass
 
-    def publish(self, topic, payload, *, retain=False):
-        self.published.append((topic, payload, retain))
+    def emit_sample(self, sample):
+        self.published.append((f"telemetry/{sample.metric}", sample.payload()))
 
-    def connected(self) -> bool:
-        return self._connected
+    def emit_state(self, snapshot):
+        self.published.append((f"state/{snapshot.area}", snapshot.payload()))
+
+    def emit_event(self, event):
+        self.published.append((f"events/{event.kind}", event.payload()))
+
+    def healthy(self) -> bool:
+        return True
 
 
 class StubRouter:
     def __init__(self) -> None:
-        self.allowed_paths = {
-            "admin/network/gcom/status",
-            "admin/network/gcom/statistics",
-            "admin/system/status/ifstat",
-            "admin/network/devices/devlist",
-            "admin/network/mesh/status",
-            "admin/network/mesh/clients",
-            "admin/network/lan/status",
-            "admin/network/wan/status",
-            "admin/network/wireless/status",
-            "admin/system/status",
-            "admin/system/status/arp",
-            "admin/system/status/ip4routes",
-            "admin/network/gcom/config/data",
-        }
         self.fast = {
             "admin/network/gcom/status": fixture("cellular.html"),
             "admin/network/gcom/statistics": fixture("statistics.html"),
@@ -74,23 +63,22 @@ class StubRouter:
         return pool[base]
 
 
-def _collector():
-    cfg = Config(dry_run=True)
-    emitter = CapturingEmitter()
-    return Collector(cfg, emitter, client=StubRouter()), emitter
+def _collector(**kwargs):
+    sink = CapturingSink()
+    return Collector(StubRouter(), (sink,), **kwargs), sink
 
 
 def _by_area(emitter):
     topics = defaultdict(list)
-    for topic, payload, retain in emitter.published:
+    for topic, payload in emitter.published:
         topics[topic].append(payload)
     return topics
 
 
 def test_telemetry_topics_published():
     col, emitter = _collector()
-    col._run_batch(FAST_ENDPOINTS, "fast")
-    topics = {t for t, _, _ in emitter.published}
+    col._run_batch(fast_endpoints(), "fast")
+    topics = {t for t, _ in emitter.published}
     for expected in (
         "telemetry/rssi", "telemetry/rsrp", "telemetry/rsrq", "telemetry/sinr",
         "telemetry/band", "telemetry/connected", "telemetry/session_traffic_bytes",
@@ -115,62 +103,51 @@ def test_telemetry_topics_published():
         assert payload["unit"] == "B"
 
 
-def test_telemetry_not_retained_state_is_retained():
-    col, emitter = _collector()
-    col._run_batch(FAST_ENDPOINTS, "fast")
-    for topic, _, retain in emitter.published:
-        if topic.startswith("telemetry/"):
-            assert retain is False, topic
-        if topic.startswith("state/"):
-            assert retain is True, topic
-
-
-def test_state_blobs_undersize():
-    col, emitter = _collector()
-    col._run_batch(FAST_ENDPOINTS, "fast")
-    col._run_batch(SLOW_ENDPOINTS, "slow")
-    for topic, payload, _ in emitter.published:
-        size = len(json.dumps(payload).encode())
-        assert size < col.config.max_payload_bytes, (topic, size)
-
-
 def test_devices_seed_without_join_flood_on_first_poll():
     col, emitter = _collector()
     col._poll_devices(fixture("devlist.html"))
 
-    kinds = {t for t, _, _ in emitter.published if t.startswith("events/")}
+    kinds = {t for t, _ in emitter.published if t.startswith("events/")}
     assert kinds == set(), "first poll must seed clients.map without replaying joins"
-    assert len(col.state.previous("clients.map")) == 4
+    assert len(col.state.get("clients.map")) == 4
 
     by = _by_area(emitter)
     state = by["state/clients"][0]
     assert state["count"] == 4
-    assert state["clients"][0]["mac"] == "D8:C4:97:F3:D3:CB"
+    assert state["clients"][0]["mac"] == "02:00:00:00:00:01"
 
     # A second identical poll is a no-op for the event timeline.
     col._poll_devices(fixture("devlist.html"))
-    kinds = {t for t, _, _ in emitter.published if t.startswith("events/")}
+    kinds = {t for t, _ in emitter.published if t.startswith("events/")}
     assert kinds == set()
 
 
 def test_devices_emit_join_after_seed_and_leave_with_identity():
     col, emitter = _collector()
-    col._poll_devices(fixture("devlist.html"))
-
-    # Forget the baseline: the next poll reports every connected device as new.
-    col.state.set("clients.map", {})
-    col._poll_devices(fixture("devlist.html"))
-    joins = [p for t, p, _ in emitter.published if t == "events/client_join"]
+    empty = '<table class="cbi-table"></table>'
+    devices = fixture("devlist.html")
+    col._poll_devices(empty)
+    col._poll_devices(devices)
+    col._poll_devices(empty)
+    assert not _by_area(emitter)["events/client_join"]
+    col._poll_devices(devices)
+    assert not _by_area(emitter)["events/client_join"]
+    col._poll_devices(devices)
+    joins = [p for t, p in emitter.published if t == "events/client_join"]
     assert len(joins) == 4
     assert {j["mac"] for j in joins} == {
-        "D8:C4:97:F3:D3:CB", "8A:D5:69:17:26:CF", "88:A2:9E:3E:2B:71", "2C:81:58:FF:D2:C2"
+        "02:00:00:00:00:01", "02:00:00:00:00:09", "02:00:00:00:00:08", "02:00:00:00:00:02"
     }
 
-    col._poll_devices("<html></html>")
-    leaves = {p["mac"]: p for t, p, _ in emitter.published if t == "events/client_leave"}
+    col._poll_devices(empty)
+    col._poll_devices(devices)
+    col._poll_devices(empty)
+    assert not _by_area(emitter)["events/client_leave"]
+    col._poll_devices(empty)
+    leaves = {p["mac"]: p for t, p in emitter.published if t == "events/client_leave"}
     assert len(leaves) == 4
-    assert leaves["D8:C4:97:F3:D3:CB"]["hostname"] == "archawi"
-    assert leaves["D8:C4:97:F3:D3:CB"]["ip"] == "192.168.10.132"
+    assert leaves["02:00:00:00:00:01"]["hostname"] == "example-client-1"
+    assert leaves["02:00:00:00:00:01"]["ip"] == "192.0.2.132"
 
 
 def test_sub_minute_reconnect_detected_by_counter_regression():
@@ -183,7 +160,7 @@ def test_sub_minute_reconnect_detected_by_counter_regression():
     assert reset != html
     col._poll_cellular(reset)
 
-    events = [p for t, p, _ in emitter.published if t == "events/connectivity"]
+    events = [p for t, p in emitter.published if t == "events/connectivity"]
     assert len(events) == 1
     assert events[0]["state"] == "up"
     assert events[0]["previous"] == "down"
@@ -198,7 +175,7 @@ def test_reboot_detected_by_uptime_regression():
     assert rebooted != html
     col._poll_system(rebooted)
 
-    events = [p for t, p, _ in emitter.published if t == "events/reboot"]
+    events = [p for t, p in emitter.published if t == "events/reboot"]
     assert len(events) == 1
     assert events[0]["previous_uptime"] == 1 * 3600 + 53 * 60 + 11
     assert events[0]["uptime"] == 60
@@ -206,8 +183,8 @@ def test_reboot_detected_by_uptime_regression():
 
 def test_wireless_publishes_both_radios():
     col, emitter = _collector()
-    col._run_batch(SLOW_ENDPOINTS, "slow")
-    wireless = [p for t, p, _ in emitter.published if t == "state/wireless"][-1]
+    col._run_batch(slow_endpoints(), "slow")
+    wireless = [p for t, p in emitter.published if t == "state/wireless"][-1]
     assert set(wireless["wlan24"]) >= {"ssid", "channel", "iface"}
     assert set(wireless["wlan5"]) >= {"ssid", "channel", "iface"}
     assert wireless["wlan24"]["iface"] == "wlan00"
@@ -222,7 +199,7 @@ def test_cell_change_event():
     changed = html.replace("186C60D", "186C60E").replace(">276\n", ">277\n", 1)
     col._poll_cellular(changed)
 
-    events = [p for t, p, _ in emitter.published if t == "events/cell_change"]
+    events = [p for t, p in emitter.published if t == "events/cell_change"]
     assert len(events) == 1
     assert events[0]["cell_id"] == "186C60E"
     assert events[0]["pcid"] == 277
@@ -244,7 +221,7 @@ def test_ca_change_event():
     )
     col._poll_cellular(html.replace("</tbody>", extra + "</tbody>", 1))
 
-    events = [p for t, p, _ in emitter.published if t == "events/ca_change"]
+    events = [p for t, p in emitter.published if t == "events/ca_change"]
     assert len(events) == 1
     assert events[0]["ca_count"] == 3
     assert events[0]["scc_count"] == 2
@@ -255,7 +232,7 @@ def test_ca_change_event():
 def test_usage_config_numeric_fields():
     col, emitter = _collector()
     col._poll_usage_config(fixture("config_data.html"))
-    state = [p for t, p, _ in emitter.published if t == "state/usage_config"][-1]
+    state = [p for t, p in emitter.published if t == "state/usage_config"][-1]
     assert state["monthly_stats_enabled"] is False
     assert state["monthly_limit_bytes"] == 0
     assert state["monthly_allowance_bytes"] == 10_000_000_000
@@ -265,24 +242,18 @@ def test_usage_config_numeric_fields():
 
 def test_all_paths_allowed_or_guard_ok():
     col, emitter = _collector()
-    for endpoint in list(FAST_ENDPOINTS) + list(SLOW_ENDPOINTS):
+    for endpoint in fast_endpoints() + slow_endpoints():
         path, _ = endpoint
-        assert path in col.client.allowed_paths
-        col.client.get(_path(path, endpoint[1]))
+        assert path in ALLOWED_PATHS
+        col.client.get(query_path(path, endpoint[1]))
 
 
-def test_query_string_maps_to_allowlisted_base():
-    col, _ = _collector()
-    html = col.client.get("admin/network/gcom/status?detail=1&iface=4g")
-    assert html
-    assert col.client.calls == ["admin/network/gcom/status?detail=1&iface=4g"]
-
-
-def test_nonallowlisted_path_rejected():
-    from cudy_collector.session import RouterClient, SafetyViolation
-    rc = RouterClient("http://x", "u", "p", ALLOWED_PATHS)
-    try:
-        rc.get("admin/system/reboot")
-        assert False, "expected SafetyViolation"
-    except SafetyViolation:
-        pass
+@pytest.mark.parametrize("path", [
+    "admin/system/reboot", "/admin/system/status", "admin/system/status/../reboot",
+    "admin/system/status?reboot=1", "admin/network/gcom/status?iface=4g&iface=wan",
+    "admin/network/gcom/status?iface=4g%26reboot=1", "admin/system/status#fragment",
+])
+def test_nonallowlisted_path_rejected(path):
+    client = ReadOnlyRouterClient("http://router.invalid", "admin", "example", request_interval=0)
+    with pytest.raises(SafetyViolation):
+        client.get(path)

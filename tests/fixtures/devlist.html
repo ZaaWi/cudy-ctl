@@ -1,6 +1,6 @@
 <form class="form-horizontal" role="form" method="post" name="cbi" action="/cgi-bin/luci/admin/network/devices/devlist?detail=1" enctype="multipart/form-data" onkeydown="if(event.keyCode==13){return false;}">
 	<div>
-		<input type="hidden" name="token" value="fee5908c83c5b20d07e9d77c4e8f4b61" />
+		<input type="hidden" name="token" value="example-token" />
 		<input type="hidden" name="timeclock" value="" />
 		<input type="hidden" name="cbi.submit" value="1" />
 		<input type="password" class="sr-only">
@@ -37,8 +37,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">archawi<br /><span class="text-primary">Wired</span></p>
-	<p class="visible-xs">archawi<br /><span class="text-primary">Wired</span></p>
+	<p class="form-control-static hidden-xs">example-client-1<br /><span class="text-primary">Wired</span></p>
+	<p class="visible-xs">example-client-1<br /><span class="text-primary">Wired</span></p>
 
 
 </div>
@@ -52,8 +52,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">archawi<br />192.168.10.132</p>
-	<p class="visible-xs">archawi<br />192.168.10.132</p>
+	<p class="form-control-static hidden-xs">example-client-1<br />192.0.2.132</p>
+	<p class="visible-xs">example-client-1<br />192.0.2.132</p>
 
 
 </div>
@@ -77,8 +77,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">192.168.10.132<br />D8:C4:97:F3:D3:CB</p>
-	<p class="visible-xs">192.168.10.132<br />D8:C4:97:F3:D3:CB</p>
+	<p class="form-control-static hidden-xs">192.0.2.132<br />02:00:00:00:00:01</p>
+	<p class="visible-xs">192.0.2.132<br />02:00:00:00:00:01</p>
 
 
 </div>
@@ -138,7 +138,7 @@
 	<input type="hidden" value="1" name="cbi.cbe.table.1.internet" />
 	<input type="hidden" id="cbid.table.1.internet" name="cbid.table.1.internet" value="1" />
 	
-			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=D8:C4:97:F3:D3:CB&hostname=archawi&internet=1&vpn=0&dnsfilter=1')"></i>
+			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=02:00:00:00:00:01&hostname=example-client-1&internet=1&vpn=0&dnsfilter=1')"></i>
 			
 	
 	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
@@ -152,7 +152,7 @@
 
 
 	
-		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=D8:C4:97:F3:D3:CB&hostname=archawi&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.1.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
+		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=02:00:00:00:00:01&hostname=example-client-1&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.1.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
 		<button class="btn hidden btn-link" type="button" disabled=true><i class="fa fa-refresh fa-spin"></i>&nbsp;&nbsp;</button>
 	
 </div>
@@ -182,8 +182,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">Unknown<br /><span class="text-primary">2.4G WiFi</span></p>
-	<p class="visible-xs">Unknown<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="form-control-static hidden-xs">example-client-3<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="visible-xs">example-client-3<br /><span class="text-primary">2.4G WiFi</span></p>
 
 
 </div>
@@ -197,8 +197,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">Unknown<br />192.168.10.140</p>
-	<p class="visible-xs">Unknown<br />192.168.10.140</p>
+	<p class="form-control-static hidden-xs">example-client-3<br />192.0.2.140</p>
+	<p class="visible-xs">example-client-3<br />192.0.2.140</p>
 
 
 </div>
@@ -222,8 +222,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">192.168.10.140<br />2C:81:58:FF:D2:C2</p>
-	<p class="visible-xs">192.168.10.140<br />2C:81:58:FF:D2:C2</p>
+	<p class="form-control-static hidden-xs">192.0.2.140<br />02:00:00:00:00:02</p>
+	<p class="visible-xs">192.0.2.140<br />02:00:00:00:00:02</p>
 
 
 </div>
@@ -283,7 +283,7 @@
 	<input type="hidden" value="1" name="cbi.cbe.table.2.internet" />
 	<input type="hidden" id="cbid.table.2.internet" name="cbid.table.2.internet" value="1" />
 	
-			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=2C:81:58:FF:D2:C2&hostname=Unknown&internet=1&vpn=0&dnsfilter=1')"></i>
+			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=02:00:00:00:00:02&hostname=example-client-3&internet=1&vpn=0&dnsfilter=1')"></i>
 			
 	
 	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
@@ -297,7 +297,7 @@
 
 
 	
-		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=2C:81:58:FF:D2:C2&hostname=Unknown&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.2.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
+		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=02:00:00:00:00:02&hostname=example-client-3&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.2.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
 		<button class="btn hidden btn-link" type="button" disabled=true><i class="fa fa-refresh fa-spin"></i>&nbsp;&nbsp;</button>
 	
 </div>
@@ -327,8 +327,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">Unknown<br /><span class="text-primary">2.4G WiFi</span></p>
-	<p class="visible-xs">Unknown<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="form-control-static hidden-xs">example-client-3<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="visible-xs">example-client-3<br /><span class="text-primary">2.4G WiFi</span></p>
 
 
 </div>
@@ -342,8 +342,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">Unknown<br />192.168.10.162</p>
-	<p class="visible-xs">Unknown<br />192.168.10.162</p>
+	<p class="form-control-static hidden-xs">example-client-3<br />192.0.2.162</p>
+	<p class="visible-xs">example-client-3<br />192.0.2.162</p>
 
 
 </div>
@@ -367,8 +367,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">192.168.10.162<br />8A:D5:69:17:26:CF</p>
-	<p class="visible-xs">192.168.10.162<br />8A:D5:69:17:26:CF</p>
+	<p class="form-control-static hidden-xs">192.0.2.162<br />02:00:00:00:00:09</p>
+	<p class="visible-xs">192.0.2.162<br />02:00:00:00:00:09</p>
 
 
 </div>
@@ -428,7 +428,7 @@
 	<input type="hidden" value="1" name="cbi.cbe.table.3.internet" />
 	<input type="hidden" id="cbid.table.3.internet" name="cbid.table.3.internet" value="1" />
 	
-			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=8A:D5:69:17:26:CF&hostname=Unknown&internet=1&vpn=0&dnsfilter=1')"></i>
+			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=02:00:00:00:00:09&hostname=example-client-3&internet=1&vpn=0&dnsfilter=1')"></i>
 			
 	
 	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
@@ -442,7 +442,7 @@
 
 
 	
-		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=8A:D5:69:17:26:CF&hostname=Unknown&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.3.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
+		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=02:00:00:00:00:09&hostname=example-client-3&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.3.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
 		<button class="btn hidden btn-link" type="button" disabled=true><i class="fa fa-refresh fa-spin"></i>&nbsp;&nbsp;</button>
 	
 </div>
@@ -472,8 +472,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">the-bear<br /><span class="text-primary">2.4G WiFi</span></p>
-	<p class="visible-xs">the-bear<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="form-control-static hidden-xs">example-client-4<br /><span class="text-primary">2.4G WiFi</span></p>
+	<p class="visible-xs">example-client-4<br /><span class="text-primary">2.4G WiFi</span></p>
 
 
 </div>
@@ -487,8 +487,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">the-bear<br />192.168.10.189</p>
-	<p class="visible-xs">the-bear<br />192.168.10.189</p>
+	<p class="form-control-static hidden-xs">example-client-4<br />192.0.2.189</p>
+	<p class="visible-xs">example-client-4<br />192.0.2.189</p>
 
 
 </div>
@@ -512,8 +512,8 @@
 
 
 
-	<p class="form-control-static hidden-xs">192.168.10.189<br />88:A2:9E:3E:2B:71</p>
-	<p class="visible-xs">192.168.10.189<br />88:A2:9E:3E:2B:71</p>
+	<p class="form-control-static hidden-xs">192.0.2.189<br />02:00:00:00:00:08</p>
+	<p class="visible-xs">192.0.2.189<br />02:00:00:00:00:08</p>
 
 
 </div>
@@ -573,7 +573,7 @@
 	<input type="hidden" value="1" name="cbi.cbe.table.4.internet" />
 	<input type="hidden" id="cbid.table.4.internet" name="cbid.table.4.internet" value="1" />
 	
-			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=88:A2:9E:3E:2B:71&hostname=the-bear&internet=1&vpn=0&dnsfilter=1')"></i>
+			<i class="fa fa-toggle-on  fa-2x text-primary" onclick="cbi_switch_toggle(this, true, '/cgi-bin/luci/admin/network/devices/internet?macaddr=02:00:00:00:00:08&hostname=example-client-4&internet=1&vpn=0&dnsfilter=1')"></i>
 			
 	
 	<i class="fa fa-spinner fa-2x fa-pulse text-primary hidden"></i>
@@ -587,7 +587,7 @@
 
 
 	
-		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=88:A2:9E:3E:2B:71&hostname=the-bear&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.4.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
+		<button class="btn btn-link" type="submit" onclick='cbi_show_modal(this, "/cgi-bin/luci/admin/network/devices/devinfo", "macaddr=02:00:00:00:00:08&hostname=example-client-4&internet=1&vpn=0&dnsfilter=1");return false;' name="cbid.table.4.devinfo" value="" data-action="modal"><i class="fa fa-edit fa-lg"></i></button>
 		<button class="btn hidden btn-link" type="button" disabled=true><i class="fa fa-refresh fa-spin"></i>&nbsp;&nbsp;</button>
 	
 </div>

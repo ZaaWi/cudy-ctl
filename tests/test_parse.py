@@ -2,18 +2,16 @@ import pytest
 
 from tests import fixture
 
-from cudy_collector import parse
+from cudy_ctl import parsers as parse
 
 
 def test_cellular_status():
     c = parse.parse_cellular_status(fixture("cellular.html"))
     assert c["connected"] is True
     assert c["network_type"] == "LTT LTT4G 4G"
-    assert c["public_ip"] == "41.254.65.208"
-    assert c["ip_address"] == "10.160.96.183"
-    assert c["imsi"] == "606031001277375"
-    assert c["imei"] == "869816042608363"
-    assert c["iccid"] == "8921895220712763755F"
+    assert c["public_ip"] == "203.0.113.208"
+    assert c["ip_address"] == "198.51.100.183"
+    assert {"imsi", "imei", "iccid"}.isdisjoint(c)
     assert c["mode"] == "FDD"
     assert c["mcc"] == "606"
     assert c["mnc"] == "03"
@@ -34,6 +32,13 @@ def test_cellular_status():
     assert c["upload_bytes"] == 76_120_000
     assert c["download_bytes"] == 101_960_000
     assert c["session_traffic_bytes"] == 178_080_000
+
+
+def test_cellular_sensitive_fields_opt_in():
+    unredacted = parse.parse_cellular_status(fixture("cellular.html"), redact_pii=False)
+    assert unredacted["imsi"] == "001010000000001"
+    assert unredacted["imei"] == "000000000000001"
+    assert unredacted["iccid"] == "8901000000000000001F"
 
 
 def test_parse_cell_id_num():
@@ -183,10 +188,10 @@ def test_devlist():
     clients = parse.parse_devices(fixture("devlist.html"))
     assert len(clients) == 4
     first = clients[0]
-    assert first["hostname"] == "archawi"
+    assert first["hostname"] == "example-client-1"
     assert first["conn_type"] == "Wired"
-    assert first["ip"] == "192.168.10.132"
-    assert first["mac"] == "D8:C4:97:F3:D3:CB"
+    assert first["ip"] == "192.0.2.132"
+    assert first["mac"] == "02:00:00:00:00:01"
     assert first["up_kbps"] == 360.11
     assert first["down_kbps"] == 52.18
     assert first["internet"] is True
@@ -201,8 +206,8 @@ def test_arp():
     entries = parse.parse_arp(fixture("arp.html"))
     assert len(entries) == 5
     first = entries[0]
-    assert first["ip"] == "192.168.10.189"
-    assert first["mac"] == "88:A2:9E:3E:2B:71"
+    assert first["ip"] == "192.0.2.189"
+    assert first["mac"] == "02:00:00:00:00:08"
     assert first["interface"] == "br-lan"
 
 
@@ -210,14 +215,14 @@ def test_routes():
     routes = parse.parse_ip4routes(fixture("routes.html"))
     assert routes[0]["network"] == "4g"
     assert routes[0]["target"] == "0.0.0.0/0"
-    assert routes[0]["gateway"] == "10.160.96.184"
+    assert routes[0]["gateway"] == "198.51.100.184"
     assert routes[0]["metric"] == "40"
     assert routes[0]["table_name"] == "main"
 
 
 def test_mesh_status():
     m = parse.parse_mesh_status(fixture("mesh_status.html"))
-    assert m["device_name"] == "Mesh_60E6"
+    assert m["device_name"] == "ExampleMesh"
     assert m["mesh_units"] == "1"
     assert m["role"] == "SOLE"
 
@@ -226,8 +231,8 @@ def test_mesh_clients():
     nodes = parse.parse_mesh_clients(fixture("mesh_clients.json"))
     assert len(nodes) == 1
     n = nodes[0]
-    assert n["name"] == "Mesh_60E6"
-    assert n["ipaddr"] == "192.168.10.1"
+    assert n["name"] == "ExampleMesh"
+    assert n["ipaddr"] == "192.0.2.1"
     assert n["model"] == "R20"
     assert n["board"] == "LT18"
     assert n["firmware"] == "2.1.10"
@@ -256,8 +261,8 @@ def test_wan_not_connected():
 
 def test_lan():
     l = parse.parse_lan_status(fixture("lan.html"))
-    assert l["ip"] == "192.168.10.1"
-    assert l["mac"] == "80:AF:CA:08:60:E6"
+    assert l["ip"] == "192.0.2.1"
+    assert l["mac"] == "02:00:00:00:00:04"
 
 
 def test_wireless():
